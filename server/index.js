@@ -204,10 +204,29 @@ function currentPlayer(req) {
 /* ---------- Google OAuth ---------- */
 const googleStates = new Map()
 
+function isPrivateAddress(host) {
+  const name = host.replace(/^\[/, '').split(/[\]:]/)[0]
+  return (
+    name === '0.0.0.0' ||
+    /^10\./.test(name) ||
+    /^192\.168\./.test(name) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(name) ||
+    /^169\.254\./.test(name)
+  )
+}
+
 function googleRedirectUri(req) {
   if (process.env.GOOGLE_REDIRECT_URI) return process.env.GOOGLE_REDIRECT_URI
   const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim()
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost:8787')
+  // Google refuses private-IP callbacks, and a proxied dev host often resolves
+  // to one. Fail with an actionable message instead of sending Google junk.
+  if (isPrivateAddress(host)) {
+    throw new store.HttpError(
+      503,
+      'Google sign-in needs its public callback URL. Set GOOGLE_REDIRECT_URI to https://<public-origin>/api/auth/google/callback.',
+    )
+  }
   return `${proto}://${host}/api/auth/google/callback`
 }
 
@@ -218,11 +237,12 @@ function startGoogleSignIn(req, res) {
       'Google sign-in is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on the server.',
     )
   }
+  const redirectUri = googleRedirectUri(req)
   const state = randomBytes(16).toString('hex')
   googleStates.set(state, Date.now() + 10 * 60 * 1000)
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID,
-    redirect_uri: googleRedirectUri(req),
+    redirect_uri: redirectUri,
     response_type: 'code',
     scope: 'openid email profile',
     state,
