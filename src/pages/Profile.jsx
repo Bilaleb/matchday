@@ -5,15 +5,16 @@ import {
   ChevronRight,
   Footprints,
   Heart,
+  KeyRound,
+  LogOut,
   MapPin,
   Medal,
-  RefreshCw,
+  Pencil,
   Shield,
-  Sparkles,
   Trophy,
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
-import { Avatar, Badge, SectionTitle } from '../components/ui'
+import { Avatar, Badge, Modal, Pill, SectionTitle } from '../components/ui'
 import { Emblem } from '../components/Logo'
 import { dateLabel } from '../lib/utils'
 
@@ -98,16 +99,97 @@ function MvpVote({ entry }) {
 export function Profile() {
   const app = useApp()
   const me = app.me
+  const [editing, setEditing] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [passwordOpen, setPasswordOpen] = useState(false)
+  const [pwSaving, setPwSaving] = useState(false)
+  const [pwError, setPwError] = useState('')
+  const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirm: '' })
+  const [form, setForm] = useState({
+    name: '',
+    position: 'MID',
+    foot: 'Right',
+    neighborhood: '',
+    bio: '',
+  })
   const mvpTotal = me.mvps + app.history.filter((h) => h.votedFor === me.id).length
   const reliability = Math.min(99, me.reliability)
+
+  const openEditor = () => {
+    setForm({
+      name: me.name || '',
+      position: me.position || 'MID',
+      foot: me.foot || 'Right',
+      neighborhood: me.neighborhood || '',
+      bio: me.bio || '',
+    })
+    setError('')
+    setEditing(true)
+  }
+
+  const openPassword = () => {
+    setPwForm({ currentPassword: '', newPassword: '', confirm: '' })
+    setPwError('')
+    setPasswordOpen(true)
+  }
+
+  const savePassword = async (event) => {
+    event.preventDefault()
+    if (pwSaving) return
+    setPwError('')
+    if (pwForm.newPassword.length < 8) {
+      setPwError('New password must be at least 8 characters')
+      return
+    }
+    if (pwForm.newPassword !== pwForm.confirm) {
+      setPwError('New passwords do not match')
+      return
+    }
+    setPwSaving(true)
+    try {
+      await app.changePassword({
+        currentPassword: pwForm.currentPassword,
+        newPassword: pwForm.newPassword,
+      })
+      app.showToast(me.hasPassword ? 'Password updated' : 'Password set')
+      setPasswordOpen(false)
+    } catch (failure) {
+      setPwError(failure?.message || 'Could not update your password')
+    } finally {
+      setPwSaving(false)
+    }
+  }
+
+  const saveProfile = async (event) => {
+    event.preventDefault()
+    if (saving) return
+    setSaving(true)
+    setError('')
+    try {
+      await app.updateProfile(form)
+      app.showToast('Profile updated')
+      setEditing(false)
+    } catch (failure) {
+      setError(failure?.message || 'Could not save your profile')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const fieldClass =
+    'w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-[12.5px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none'
 
   return (
     <div className="pb-6">
       <header className="sticky top-0 z-30 -mx-4 mb-4 border-b border-white/[0.06] bg-[#0B0F19]/90 px-4 pb-3 pt-4 backdrop-blur-xl">
         <div className="flex items-center justify-between">
           <h1 className="font-display text-[22px] font-bold tracking-tight text-white">Profile</h1>
-          <button className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-semibold text-white/60">
-            <Sparkles size={11} className="text-emerald-400" /> Matchday card
+          <button
+            onClick={openEditor}
+            className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-semibold text-white/60"
+          >
+            <Pencil size={11} className="text-emerald-400" /> Edit profile
           </button>
         </div>
       </header>
@@ -244,31 +326,226 @@ export function Profile() {
       </div>
 
       <div className="mt-5">
-        <SectionTitle>App</SectionTitle>
-        <button
-          onClick={() => {
-            if (window.confirm('Reset all Matchday data back to the seeded demo?')) {
-              app.resetDemo()
-              app.showToast('Demo data restored')
-            }
-          }}
-          className="glass flex w-full items-center gap-3 rounded-2xl p-3.5 text-left"
-        >
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06] text-white/60">
-            <RefreshCw size={14} />
-          </span>
-          <span className="flex-1">
-            <span className="block text-[12px] font-semibold text-white">Reset demo data</span>
-            <span className="block text-[10px] text-white/40">
-              Restore the 6 seed matches, players and chats
+        <SectionTitle>Account</SectionTitle>
+        <div className="glass divide-y divide-white/[0.06] overflow-hidden rounded-2xl">
+          <button
+            onClick={openEditor}
+            className="flex w-full items-center gap-3 p-3.5 text-left transition hover:bg-white/[0.03]"
+          >
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06] text-white/60">
+              <Pencil size={14} />
             </span>
-          </span>
-          <ChevronRight size={14} className="text-white/25" />
-        </button>
+            <span className="flex-1">
+              <span className="block text-[12px] font-semibold text-white">Edit profile</span>
+              <span className="block text-[10px] text-white/40">
+                Name, position, foot, neighborhood and bio
+              </span>
+            </span>
+            <ChevronRight size={14} className="text-white/25" />
+          </button>
+          <button
+            onClick={openPassword}
+            className="flex w-full items-center gap-3 p-3.5 text-left transition hover:bg-white/[0.03]"
+          >
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06] text-white/60">
+              <KeyRound size={14} />
+            </span>
+            <span className="flex-1">
+              <span className="block text-[12px] font-semibold text-white">
+                {me.hasPassword ? 'Change password' : 'Set password'}
+              </span>
+              <span className="block text-[10px] text-white/40">
+                {me.hasPassword
+                  ? 'Signs out your other devices'
+                  : 'Add one so you can sign in without Google'}
+              </span>
+            </span>
+            <ChevronRight size={14} className="text-white/25" />
+          </button>
+          <button
+            onClick={() => app.logout()}
+            className="flex w-full items-center gap-3 p-3.5 text-left transition hover:bg-white/[0.03]"
+          >
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-rose-500/10 text-rose-300/80">
+              <LogOut size={14} />
+            </span>
+            <span className="flex-1">
+              <span className="block text-[12px] font-semibold text-white">Log out</span>
+              <span className="block text-[10px] text-white/40">
+                End this session on this device
+              </span>
+            </span>
+            <ChevronRight size={14} className="text-white/25" />
+          </button>
+        </div>
         <p className="mt-3 px-1 text-center text-[9px] leading-relaxed text-white/25">
-          Matches, joins and messages are saved on this device automatically.
+          Signed in as {me.username ? `@${me.username}` : me.name}. Your matches, joins and messages
+          are saved to this Matchday account.
         </p>
       </div>
+
+      <Modal open={editing} onClose={() => setEditing(false)} title="Edit profile">
+        <form onSubmit={saveProfile} className="space-y-3">
+          <label className="block">
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+              Display name
+            </span>
+            <input
+              value={form.name}
+              onChange={(event) => setForm({ ...form, name: event.target.value })}
+              maxLength={40}
+              className={fieldClass}
+              placeholder="Your name on the pitch"
+            />
+          </label>
+
+          <div>
+            <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+              Preferred position
+            </span>
+            <div className="flex gap-1.5">
+              {['GK', 'DEF', 'MID', 'FWD'].map((option) => (
+                <Pill
+                  key={option}
+                  active={form.position === option}
+                  onClick={() => setForm({ ...form, position: option })}
+                >
+                  {option}
+                </Pill>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+              Dominant foot
+            </span>
+            <div className="flex gap-1.5">
+              {['Right', 'Left', 'Both'].map((option) => (
+                <Pill
+                  key={option}
+                  active={form.foot === option}
+                  onClick={() => setForm({ ...form, foot: option })}
+                >
+                  {option}
+                </Pill>
+              ))}
+            </div>
+          </div>
+
+          <label className="block">
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+              Neighborhood
+            </span>
+            <input
+              value={form.neighborhood}
+              onChange={(event) => setForm({ ...form, neighborhood: event.target.value })}
+              maxLength={60}
+              className={fieldClass}
+              placeholder="e.g. Maârif"
+            />
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+              Bio
+            </span>
+            <textarea
+              value={form.bio}
+              onChange={(event) => setForm({ ...form, bio: event.target.value })}
+              maxLength={140}
+              rows={3}
+              className={`${fieldClass} resize-none`}
+              placeholder="Shows up, plays both ways…"
+            />
+          </label>
+
+          {error && (
+            <p className="rounded-xl border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-[12px] font-bold text-[#04130d] disabled:opacity-60"
+          >
+            {saving ? 'Saving…' : 'Save profile'}
+          </button>
+        </form>
+      </Modal>
+
+      <Modal
+        open={passwordOpen}
+        onClose={() => setPasswordOpen(false)}
+        title={me.hasPassword ? 'Change password' : 'Set password'}
+      >
+        <form onSubmit={savePassword} className="space-y-3">
+          {me.hasPassword && (
+            <label className="block">
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+                Current password
+              </span>
+              <input
+                type="password"
+                value={pwForm.currentPassword}
+                onChange={(event) => setPwForm({ ...pwForm, currentPassword: event.target.value })}
+                className={fieldClass}
+                autoComplete="current-password"
+                placeholder="Your current password"
+              />
+            </label>
+          )}
+
+          <label className="block">
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+              New password
+            </span>
+            <input
+              type="password"
+              value={pwForm.newPassword}
+              onChange={(event) => setPwForm({ ...pwForm, newPassword: event.target.value })}
+              className={fieldClass}
+              autoComplete="new-password"
+              placeholder="At least 8 characters"
+            />
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+              Confirm new password
+            </span>
+            <input
+              type="password"
+              value={pwForm.confirm}
+              onChange={(event) => setPwForm({ ...pwForm, confirm: event.target.value })}
+              className={fieldClass}
+              autoComplete="new-password"
+              placeholder="Repeat the new password"
+            />
+          </label>
+
+          {pwError && (
+            <p className="rounded-xl border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+              {pwError}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={pwSaving}
+            className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-[12px] font-bold text-[#04130d] disabled:opacity-60"
+          >
+            {pwSaving ? 'Saving…' : me.hasPassword ? 'Update password' : 'Set password'}
+          </button>
+          <p className="px-1 text-center text-[9px] leading-relaxed text-white/25">
+            {me.hasPassword
+              ? 'Changing it signs out every other device; this one stays signed in.'
+              : 'Your Google sign-in keeps working after you set a password.'}
+          </p>
+        </form>
+      </Modal>
     </div>
   )
 }

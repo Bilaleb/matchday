@@ -18,8 +18,8 @@ import { Wordmark } from '../components/Logo'
 import { MatchCard } from '../components/MatchCard'
 import { PitchMap } from '../components/PitchMap'
 import { Badge, EmptyState, Modal, Pill, Segmented } from '../components/ui'
-import { cities } from '../data/seed'
-import { dayLabel, isTomorrow, isWeekend } from '../lib/utils'
+import { cities } from '../data/appData'
+import { dayLabel, isTomorrow, isWeekend, timeLabel } from '../lib/utils'
 
 const FORMATS = ['All', '5v5', '7v7', '11v11']
 const DAYS = ['All', 'Today', 'Tomorrow', 'Weekend']
@@ -65,6 +65,16 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
   const joinedIds = app.matches
     .filter((m) => m.squad.some((s) => s.playerId === app.me.id))
     .map((m) => m.id)
+  const myMatches = useMemo(
+    () =>
+      app.matches
+        .filter(
+          (m) => m.hostId === app.me.id || m.squad.some((s) => s.playerId === app.me.id),
+        )
+        .sort((a, b) => new Date(a.kickoff) - new Date(b.kickoff)),
+    [app.matches, app.me.id],
+  )
+  const hostingCount = myMatches.filter((m) => m.hostId === app.me.id).length
   const openSpots = matches.reduce((sum, m) => sum + Math.max(0, m.maxPlayers - m.squad.length), 0)
   const filterCount = [format !== 'All', day !== 'All', skill !== 'All'].filter(Boolean).length
 
@@ -142,6 +152,41 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
           {view === 'feed' ? <Map size={17} /> : <LayoutGrid size={17} />}
         </button>
       </div>
+
+      {myMatches.length > 0 && (
+        <section className="mb-4">
+          <div className="mb-2 flex items-center justify-between px-1">
+            <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">
+              Your matches
+            </h2>
+            <span className="text-[10px] text-emerald-400/80">
+              {hostingCount > 0 ? `${hostingCount} hosting` : `${myMatches.length} joined`}
+            </span>
+          </div>
+          <div className="space-y-2">
+            {myMatches.map((match) => (
+              <button
+                key={match.id}
+                onClick={() => onOpenMatch(match.id)}
+                className="glass flex w-full items-center gap-3 rounded-2xl p-3 text-left transition active:scale-[0.995]"
+              >
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/15 font-display text-[10.5px] font-bold text-emerald-300">
+                  {match.format}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[12px] font-semibold text-white">{match.venue}</p>
+                  <p className="mt-0.5 truncate text-[10px] text-white/45">
+                    {dayLabel(match.kickoff)} {timeLabel(match.kickoff)} · {match.neighborhood}
+                  </p>
+                </div>
+                <Badge tone={match.hostId === app.me.id ? 'pitch' : 'neutral'}>
+                  {match.hostId === app.me.id ? 'Hosting' : 'Joined'}
+                </Badge>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="-mx-4 mb-4 space-y-2 overflow-x-auto px-4 no-scrollbar">
         <div className="flex gap-2">

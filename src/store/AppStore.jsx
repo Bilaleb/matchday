@@ -1,29 +1,21 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import {
-  players as seedPlayers,
-  seedChannels,
-  seedDms,
-  seedMatches,
-  seedNotifications,
-  pastMatches as seedHistory,
-} from '../data/seed'
-import { api, ApiError, ME_ID, subscribeToUpdates } from '../lib/api'
+import { api, ApiError, subscribeToUpdates } from '../lib/api'
 import { nowTime, uid } from '../lib/utils'
 
-const STORAGE_KEY = 'matchday.state.v1'
-const OUTBOX_KEY = 'matchday.outbox.v1'
+const STORAGE_KEY = 'matchday.state.v2'
+const OUTBOX_KEY = 'matchday.outbox.v2'
 
 const AppContext = createContext(null)
 
-function seedState() {
+function emptyState() {
   return {
-    version: 1,
-    players: seedPlayers,
-    matches: seedMatches,
-    channels: seedChannels,
-    dms: seedDms,
-    history: seedHistory,
-    notifications: seedNotifications,
+    version: 2,
+    players: [],
+    matches: [],
+    channels: [],
+    dms: [],
+    history: [],
+    notifications: [],
     paidMatchIds: [],
     installDismissed: false,
   }
@@ -32,12 +24,12 @@ function seedState() {
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return seedState()
+    if (!raw) return emptyState()
     const parsed = JSON.parse(raw)
-    if (!parsed || parsed.version !== 1) return seedState()
-    return { ...seedState(), ...parsed }
+    if (!parsed || parsed.version !== 2) return emptyState()
+    return { ...emptyState(), ...parsed }
   } catch {
-    return seedState()
+    return emptyState()
   }
 }
 
@@ -61,18 +53,18 @@ function reducer(state, action) {
       return { ...state, ...action.payload, installDismissed: state.installDismissed }
     }
     case 'JOIN_MATCH': {
-      const { matchId, role } = action
+      const { matchId, role, meId } = action
       return {
         ...state,
         matches: state.matches.map((match) => {
           if (match.id !== matchId) return match
-          if (match.squad.some((entry) => entry.playerId === ME_ID)) return match
+          if (match.squad.some((entry) => entry.playerId === meId)) return match
           if (match.squad.length >= match.maxPlayers) return match
-          const me = state.players.find((p) => p.id === ME_ID)
+          const me = state.players.find((p) => p.id === meId)
           const slotRole = role || me?.position || 'MID'
           return {
             ...match,
-            squad: [...match.squad, { playerId: ME_ID, role: slotRole, paid: false }],
+            squad: [...match.squad, { playerId: meId, role: slotRole, paid: false }],
             messages: addMessage(match.messages, {
               id: uid('msg'),
               authorId: null,
@@ -101,7 +93,7 @@ function reducer(state, action) {
                 ...match,
                 messages: addMessage(match.messages, {
                   id: uid('msg'),
-                  authorId: ME_ID,
+                  authorId: action.meId,
                   text: action.text,
                   t: nowTime(),
                   quick: action.quick || false,
@@ -149,7 +141,7 @@ function reducer(state, action) {
                 ...channel,
                 messages: addMessage(channel.messages, {
                   id: uid('msg'),
-                  authorId: ME_ID,
+                  authorId: action.meId,
                   text: action.text,
                   t: nowTime(),
                 }),
@@ -175,7 +167,7 @@ function reducer(state, action) {
                 ...dm,
                 messages: addMessage(dm.messages, {
                   id: uid('msg'),
-                  authorId: ME_ID,
+                  authorId: action.meId,
                   text: action.text,
                   t: nowTime(),
                 }),
@@ -223,7 +215,7 @@ function reducer(state, action) {
       return { ...state, installDismissed: true }
     }
     case 'RESET': {
-      return { ...seedState(), installDismissed: state.installDismissed }
+      return { ...emptyState(), installDismissed: state.installDismissed }
     }
     default:
       return state
@@ -235,11 +227,16 @@ export function AppProvider({ children }) {
   const [toast, setToast] = useState(null)
   const [syncStatus, setSyncStatus] = useState('connecting')
   const [pendingOps, setPendingOps] = useState(() => loadOutbox().length)
+  const [auth, setAuth] = useState({ status: 'checking', googleEnabled: false, offline: false })
   const toastTimer = useRef(null)
   const queueRef = useRef(loadOutbox())
   const flushingRef = useRef(false)
   const retryTimer = useRef(null)
   const toastRef = useRef(null)
+  const authRef = useRef('checking')
+  authRef.current = auth.status
+
+  const meId = state.me?.id || null
 
   useEffect(() => {
     try {
@@ -273,18 +270,38 @@ export function AppProvider({ children }) {
     }
   }, [])
 
+  const clearLocal = useCallback(() => {
+    queueRef.current = []
+    persistQueue()
+    try {
+      localStorage.removeItem(STORAGE_KEY)
+    } catch {
+      /* ignore */
+    }
+    dispatch({ type: 'RESET' })
+    authRef.current = 'signedOut'
+    setAuth((current) => ({ ...current, status: 'signedOut' }))
+    setSyncStatus('offline')
+  }, [persistQueue])
+
   const refresh = useCallback(async () => {
+    if (authRef.current !== 'signedIn') return
     if (queueRef.current.length || !navigator.onLine) return
     try {
       const data = await api.bootstrap()
       if (data?.state) dispatch({ type: 'HYDRATE', payload: data.state })
       setSyncStatus('online')
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        clearLocal()
+        return
+      }
       setSyncStatus('offline')
     }
-  }, [])
+  }, [clearLocal])
 
   const flush = useCallback(async () => {
+    if (authRef.current !== 'signedIn') return
     if (flushingRef.current) return
     if (!queueRef.current.length) {
       refresh()
@@ -303,6 +320,12 @@ export function AppProvider({ children }) {
         if (data?.state) dispatch({ type: 'HYDRATE', payload: data.state })
         setSyncStatus('online')
       } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          clearLocal()
+          flushingRef.current = false
+          return
+        }
+
         const throttled = error instanceof ApiError && error.status === 429
         const isPermanent =
           !throttled && error instanceof ApiError && error.status >= 400 && error.status < 500
@@ -335,20 +358,43 @@ export function AppProvider({ children }) {
     flushingRef.current = false
     setSyncStatus(queueRef.current.length ? 'offline' : 'online')
     if (!queueRef.current.length) refresh()
-  }, [persistQueue, refresh])
+  }, [clearLocal, persistQueue, refresh])
 
   const send = useCallback(
     (path, body, optimistic) => {
-      if (optimistic) dispatch(optimistic)
+      if (optimistic) dispatch({ ...optimistic, meId })
       queueRef.current.push({ id: uid('op'), path, body: body || {} })
       persistQueue()
       flush()
     },
-    [flush, persistQueue],
+    [flush, meId, persistQueue],
   )
 
   useEffect(() => {
-    refresh()
+    let cancelled = false
+    ;(async () => {
+      try {
+        const data = await api.session()
+        if (cancelled) return
+        if (data.me) {
+          authRef.current = 'signedIn'
+          setAuth({ status: 'signedIn', googleEnabled: Boolean(data.googleEnabled), offline: false })
+          refresh()
+        } else {
+          setAuth({ status: 'signedOut', googleEnabled: Boolean(data.googleEnabled), offline: false })
+          dispatch({ type: 'RESET' })
+        }
+      } catch {
+        if (cancelled) return
+        setAuth({ status: 'signedOut', googleEnabled: false, offline: true })
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [refresh])
+
+  useEffect(() => {
     const unsubscribe = subscribeToUpdates(() => {
       if (!queueRef.current.length) refresh()
     })
@@ -368,9 +414,46 @@ export function AppProvider({ children }) {
     }
   }, [refresh, flush])
 
+  const signIn = useCallback(
+    async ({ mode, username, password, name, position }) => {
+      const data =
+        mode === 'signup'
+          ? await api.signup({ username, password, name, position })
+          : await api.login({ username, password })
+      queueRef.current = []
+      persistQueue()
+      authRef.current = 'signedIn'
+      setAuth((current) => ({ ...current, status: 'signedIn', offline: false }))
+      setSyncStatus('connecting')
+      await refresh()
+      return data
+    },
+    [persistQueue, refresh],
+  )
+
+  const logout = useCallback(async () => {
+    try {
+      await api.logout()
+    } catch {
+      /* clear the local session even if the server is unreachable */
+    }
+    clearLocal()
+  }, [clearLocal])
+
+  const updateProfile = useCallback(async (profile) => {
+    const data = await api.updateProfile(profile)
+    if (data?.state) dispatch({ type: 'HYDRATE', payload: data.state })
+    return data?.state?.me || null
+  }, [])
+
+  const changePassword = useCallback(async (passwords) => {
+    const data = await api.changePassword(passwords)
+    if (data?.state) dispatch({ type: 'HYDRATE', payload: data.state })
+  }, [])
+
   const value = useMemo(() => {
     const playerById = (id) => state.players.find((p) => p.id === id)
-    const me = playerById(ME_ID) || state.players[0]
+    const me = state.me || null
     const squadsFor = (match) =>
       match.squad
         .map((entry) => ({ ...entry, player: playerById(entry.playerId) }))
@@ -384,6 +467,11 @@ export function AppProvider({ children }) {
       toast,
       syncStatus,
       pendingOps,
+      auth,
+      signIn,
+      logout,
+      updateProfile,
+      changePassword,
       showToast,
       clearToast: () => setToast(null),
       joinMatch: (matchId, role) =>
@@ -458,18 +546,8 @@ export function AppProvider({ children }) {
           playerId,
         }),
       dismissInstall: () => dispatch({ type: 'DISMISS_INSTALL' }),
-      resetDemo: async () => {
-        dispatch({ type: 'RESET' })
-        try {
-          const data = await api.reset()
-          if (data?.state) dispatch({ type: 'HYDRATE', payload: data.state })
-          setSyncStatus('online')
-        } catch {
-          setSyncStatus('offline')
-        }
-      },
     }
-  }, [state, toast, syncStatus, pendingOps, send])
+  }, [state, toast, syncStatus, pendingOps, auth, send, signIn, logout, updateProfile, changePassword])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }

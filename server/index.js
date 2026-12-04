@@ -1,9 +1,17 @@
 import http from 'node:http'
+import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as store from './db.js'
+import * as auth from './auth.js'
+
+try {
+  process.loadEnvFile?.()
+} catch {
+  /* no .env file — environment variables come from the host */
+}
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = dirname(here)
@@ -74,20 +82,75 @@ function sendJson(res, status, payload) {
   res.end(body)
 }
 
+function redirect(res, location, headers = {}) {
+  res.writeHead(302, { location, 'cache-control': 'no-store', ...headers })
+  res.end()
+}
+
+function readCookies(req) {
+  const jar = {}
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const at = part.indexOf('=')
+    if (at < 1) continue
+    try {
+      jar[part.slice(0, at).trim()] = decodeURIComponent(part.slice(at + 1).trim())
+    } catch {
+      /* ignore malformed cookies */
+    }
+  }
+  return jar
+}
+
+function bearerToken(req) {
+  const header = String(req.headers.authorization || '')
+  return header.startsWith('Bearer ') ? header.slice(7).trim() : null
+}
+
+function sessionToken(req) {
+  return bearerToken(req) || readCookies(req)[auth.SESSION_COOKIE] || null
+}
+
+function isHttps(req) {
+  return String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https'
+}
+
+function setSessionCookie(req, res, token) {
+  const parts = [
+    `${auth.SESSION_COOKIE}=${token}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=2592000',
+  ]
+  if (isHttps(req)) parts.push('Secure')
+  res.setHeader('set-cookie', parts.join('; '))
+}
+
+function clearSessionCookie(res) {
+  res.setHeader('set-cookie', `${auth.SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`)
+}
+
+function clientAddress(req) {
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()
+  return forwarded || req.socket.remoteAddress || 'unknown'
+}
+
 /* ---------- abuse protection ---------- */
 const WRITE_RULES = [
   [/^\/api\/matches\/[\w-]+\/messages$/, 'lobby-message', 12, 10_000],
   [/^\/api\/channels\/[\w-]+\/messages$/, 'channel-message', 12, 10_000],
   [/^\/api\/dms\/[\w-]+\/messages$/, 'dm-message', 12, 10_000],
   [/^\/api\/matches$/, 'create-match', 5, 60_000],
-  [/^\/api\/reset$/, 'reset', 3, 60_000],
+  [/^\/api\/auth\/login$/, 'login', 10, 60_000],
+  [/^\/api\/auth\/signup$/, 'signup', 5, 60_000],
+  [/^\/api\/auth\/password$/, 'password', 5, 60_000],
   [/^\/api\//, 'write', 60, 10_000],
 ]
 const writeHits = new Map()
 
-function rateLimit(playerId, pathname) {
-  const [, key, limit, windowMs] = WRITE_RULES.find(([pattern]) => pattern.test(pathname))
-  const bucket = `${playerId}:${key}`
+function rateLimit(key, pathname) {
+  const [, rule, limit, windowMs] = WRITE_RULES.find(([pattern]) => pattern.test(pathname))
+  const bucket = `${key}:${rule}`
   const now = Date.now()
   const recent = (writeHits.get(bucket) || []).filter((at) => now - at < windowMs)
   if (recent.length >= limit) {
@@ -106,16 +169,6 @@ setInterval(() => {
     if (!times.some((at) => now - at < 60_000)) writeHits.delete(bucket)
   }
 }, 60_000).unref()
-
-// Demo resets wipe every lobby, so only the machine running the API may trigger one
-// unless the operator opts in with MATCHDAY_ALLOW_RESET=1.
-function assertResetAllowed(req) {
-  if (process.env.MATCHDAY_ALLOW_RESET === '1') return
-  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()
-  const address = forwarded || req.socket.remoteAddress || ''
-  if (address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1') return
-  throw new store.HttpError(403, 'Resetting demo data is disabled on this deployment')
-}
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -142,13 +195,85 @@ function readBody(req) {
   })
 }
 
-function identity(req, url) {
-  const raw = req.headers['x-player-id'] || url.searchParams.get('player') || 'p-youssef'
-  const playerId = String(raw)
-  if (!store.playerExists(playerId)) {
-    throw new store.HttpError(401, 'Unknown player — refresh and pick a valid Matchday profile')
-  }
+function currentPlayer(req) {
+  const playerId = auth.sessionPlayer(sessionToken(req))
+  if (!playerId) throw new store.HttpError(401, 'Sign in to continue')
   return playerId
+}
+
+/* ---------- Google OAuth ---------- */
+const googleStates = new Map()
+
+function googleRedirectUri(req) {
+  if (process.env.GOOGLE_REDIRECT_URI) return process.env.GOOGLE_REDIRECT_URI
+  const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim()
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost:8787')
+  return `${proto}://${host}/api/auth/google/callback`
+}
+
+function startGoogleSignIn(req, res) {
+  if (!auth.googleEnabled()) {
+    throw new store.HttpError(
+      503,
+      'Google sign-in is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on the server.',
+    )
+  }
+  const state = randomBytes(16).toString('hex')
+  googleStates.set(state, Date.now() + 10 * 60 * 1000)
+  const params = new URLSearchParams({
+    client_id: process.env.GOOGLE_CLIENT_ID,
+    redirect_uri: googleRedirectUri(req),
+    response_type: 'code',
+    scope: 'openid email profile',
+    state,
+    prompt: 'select_account',
+  })
+  redirect(res, `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`)
+}
+
+async function finishGoogleSignIn(req, res, url) {
+  const error = url.searchParams.get('error')
+  const state = url.searchParams.get('state')
+  const code = url.searchParams.get('code')
+  const expected = state ? googleStates.get(state) : null
+  if (state) googleStates.delete(state)
+
+  if (error || !code || !expected || expected < Date.now()) {
+    return redirect(res, '/?authError=google')
+  }
+
+  try {
+    const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: process.env.GOOGLE_CLIENT_ID,
+        client_secret: process.env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: googleRedirectUri(req),
+        grant_type: 'authorization_code',
+      }).toString(),
+    })
+    if (!tokenResponse.ok) throw new Error(`token exchange failed (${tokenResponse.status})`)
+    const tokens = await tokenResponse.json()
+
+    const profileResponse = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { authorization: `Bearer ${tokens.access_token}` },
+    })
+    if (!profileResponse.ok) throw new Error(`profile lookup failed (${profileResponse.status})`)
+    const profile = await profileResponse.json()
+
+    const session = auth.loginWithGoogle({
+      googleId: profile.sub,
+      email: profile.email,
+      name: profile.name,
+    })
+    setSessionCookie(req, res, session.token)
+    return redirect(res, '/')
+  } catch (failure) {
+    console.error('[matchday] Google sign-in failed:', failure)
+    return redirect(res, '/?authError=google_failed')
+  }
 }
 
 /* ---------- routes ---------- */
@@ -157,6 +282,66 @@ const routes = [
     'GET',
     /^\/api\/health$/,
     (req, res) => sendJson(res, 200, { ok: true, service: 'matchday-api', time: new Date().toISOString() }),
+  ],
+  [
+    'GET',
+    /^\/api\/auth\/me$/,
+    (req, res) => {
+      const playerId = auth.sessionPlayer(sessionToken(req))
+      const state = playerId ? store.bootstrap(playerId) : null
+      sendJson(res, 200, { me: state?.me || null, googleEnabled: auth.googleEnabled() })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/auth\/signup$/,
+    (req, res, match, { body }) => {
+      const session = auth.signup(body)
+      setSessionCookie(req, res, session.token)
+      broadcast()
+      sendJson(res, 201, { me: store.bootstrap(session.playerId)?.me || null })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/auth\/login$/,
+    (req, res, match, { body }) => {
+      const session = auth.login(body)
+      setSessionCookie(req, res, session.token)
+      sendJson(res, 200, { me: store.bootstrap(session.playerId)?.me || null })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/auth\/logout$/,
+    (req, res) => {
+      auth.destroySession(sessionToken(req))
+      clearSessionCookie(res)
+      sendJson(res, 200, { ok: true })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/auth\/password$/,
+    (req, res, match, { body, playerId }) => {
+      auth.changePassword(playerId, body, sessionToken(req))
+      sendJson(res, 200, { state: store.bootstrap(playerId) })
+    },
+  ],
+  ['GET', /^\/api\/auth\/google$/, (req, res) => startGoogleSignIn(req, res)],
+  [
+    'GET',
+    /^\/api\/auth\/google\/callback$/,
+    (req, res, match, { url }) => finishGoogleSignIn(req, res, url),
+  ],
+  [
+    'PATCH',
+    /^\/api\/profile$/,
+    (req, res, match, { body, playerId }) => {
+      auth.updateProfile(playerId, body)
+      broadcast()
+      sendJson(res, 200, { state: store.bootstrap(playerId) })
+    },
   ],
   [
     'GET',
@@ -279,17 +464,12 @@ const routes = [
       sendJson(res, 200, { state })
     },
   ],
-  [
-    'POST',
-    /^\/api\/reset$/,
-    (req, res, match, { playerId }) => {
-      assertResetAllowed(req)
-      store.resetDemo()
-      broadcast()
-      sendJson(res, 200, { state: store.bootstrap(playerId) })
-    },
-  ],
 ]
+
+const BODY_METHODS = new Set(['POST', 'PATCH'])
+
+// Auth routes that must work without an existing session.
+const PUBLIC_AUTH = /^\/api\/auth\/(me|signup|login|logout|google|google\/callback)$/
 
 async function tryStatic(req, res, pathname) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false
@@ -334,8 +514,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'OPTIONS') {
       res.writeHead(204, {
         'access-control-allow-origin': req.headers.origin || '*',
-        'access-control-allow-headers': 'content-type, x-player-id',
-        'access-control-allow-methods': 'GET, POST, OPTIONS',
+        'access-control-allow-headers': 'content-type',
+        'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS',
       })
       return res.end()
     }
@@ -348,9 +528,10 @@ const server = http.createServer(async (req, res) => {
       for (const [method, pattern, handler] of routes) {
         const match = url.pathname.match(pattern)
         if (!match || req.method !== method) continue
-        const playerId = identity(req, url)
-        if (method === 'POST') rateLimit(playerId, url.pathname)
-        const body = method === 'POST' ? await readBody(req) : {}
+        const isPublic = url.pathname === '/api/health' || PUBLIC_AUTH.test(url.pathname)
+        const playerId = isPublic ? null : currentPlayer(req)
+        if (BODY_METHODS.has(method)) rateLimit(playerId || `ip:${clientAddress(req)}`, url.pathname)
+        const body = BODY_METHODS.has(method) ? await readBody(req) : {}
         return handler(req, res, match, { body, playerId, url })
       }
       return sendJson(res, 404, { error: 'API route not found' })
@@ -373,6 +554,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`[matchday] API listening on http://${HOST}:${PORT}`)
+  console.log(`[matchday] Google sign-in ${auth.googleEnabled() ? 'enabled' : 'not configured (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)'}`)
   console.log(`[matchday] static build ${existsSync(distDir) ? 'served from dist/' : 'not built yet (dev uses Vite)'}`)
 })
 

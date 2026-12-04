@@ -2,14 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import {
-  players as seedPlayers,
-  seedChannels,
-  seedDms,
-  pastMatches as seedHistory,
-  seedMatches,
-  seedNotifications,
-} from '../src/data/seed.js'
+import { defaultChannels } from '../src/data/appData.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const dbPath = process.env.MATCHDAY_DB || join(here, 'data', 'matchday.db')
@@ -156,7 +149,30 @@ db.exec(`
     icon TEXT,
     unread INTEGER DEFAULT 1
   );
+
+  CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    player_id TEXT NOT NULL,
+    created_at TEXT,
+    expires_at TEXT
+  );
 `)
+
+// Databases created before accounts existed need the new credential columns.
+const playerColumns = new Set(db.prepare('PRAGMA table_info(players)').all().map((c) => c.name))
+for (const [column, type] of [
+  ['username', 'TEXT'],
+  ['password_hash', 'TEXT'],
+  ['email', 'TEXT'],
+  ['google_id', 'TEXT'],
+]) {
+  if (!playerColumns.has(column)) db.exec(`ALTER TABLE players ADD COLUMN ${column} ${type}`)
+}
+db.exec(
+  'CREATE UNIQUE INDEX IF NOT EXISTS players_username ON players(username) WHERE username IS NOT NULL;',
+)
+db.exec('CREATE INDEX IF NOT EXISTS players_email ON players(email) WHERE email IS NOT NULL;')
+db.exec('CREATE INDEX IF NOT EXISTS sessions_player ON sessions(player_id);')
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -219,6 +235,7 @@ function unreadFor(playerId) {
 function mapPlayer(row) {
   return {
     id: row.id,
+    username: row.username || null,
     name: row.name,
     position: row.position,
     foot: row.foot,
@@ -228,33 +245,12 @@ function mapPlayer(row) {
     neighborhood: row.neighborhood,
     since: row.since,
     bio: row.bio,
+    hasPassword: Boolean(row.password_hash),
   }
 }
 
 export function playerExists(playerId) {
   return Boolean(stmt('SELECT 1 AS ok FROM players WHERE id = ?').get(playerId))
-}
-
-export function resetDemo() {
-  for (const table of [
-    'players',
-    'matches',
-    'squad',
-    'poll_votes',
-    'lobby_messages',
-    'channels',
-    'channel_messages',
-    'dm_threads',
-    'dm_messages',
-    'unread',
-    'history',
-    'history_candidates',
-    'history_votes',
-    'notifications',
-  ]) {
-    db.exec(`DELETE FROM ${table}`)
-  }
-  seed()
 }
 
 export function bootstrap(playerId) {
@@ -648,156 +644,17 @@ export function countMatches(playerId) {
   return stmt('SELECT COUNT(*) AS n FROM matches WHERE host_id = ?').get(playerId).n
 }
 
-function seed() {
-  const insertPlayer = stmt(
-    `INSERT INTO players (id, name, position, foot, matches_played, mvps, reliability, neighborhood, since, bio)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  )
-  for (const player of seedPlayers) {
-    insertPlayer.run(
-      player.id,
-      player.name,
-      player.position,
-      player.foot,
-      player.matches,
-      player.mvps,
-      player.reliability,
-      player.neighborhood,
-      player.since,
-      player.bio,
-    )
-  }
 
-  const insertMatch = stmt(
-    `INSERT INTO matches
-      (id, city, venue, neighborhood, kickoff, duration, format, max_players, price, skill,
-       visibility, host_id, surface, coords_x, coords_y, urgent, poll_dark, poll_white, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+// Channels are app-level, not demo content: every deployment starts with the
+// three locker-room rooms and no matches, players or messages.
+export function ensureChannels() {
+  const insert = stmt(
+    'INSERT OR IGNORE INTO channels (id, slug, name, description, members) VALUES (?, ?, ?, ?, ?)',
   )
-  const insertSquad = stmt(
-    'INSERT INTO squad (match_id, player_id, role, paid, joined_at) VALUES (?, ?, ?, 0, ?)',
-  )
-  const insertLobbyMessage = stmt(
-    `INSERT INTO lobby_messages (id, match_id, author_id, system, quick, text, t, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-  )
-
-  for (const match of seedMatches) {
-    insertMatch.run(
-      match.id,
-      match.city,
-      match.venue,
-      match.neighborhood,
-      match.kickoff,
-      match.duration,
-      match.format,
-      match.maxPlayers,
-      match.price,
-      match.skill,
-      match.visibility,
-      match.hostId,
-      match.surface,
-      match.coords.x,
-      match.coords.y,
-      JSON.stringify(match.urgent || []),
-      match.poll.dark,
-      match.poll.white,
-      nowIso(),
-    )
-    for (const entry of match.squad) {
-      insertSquad.run(match.id, entry.playerId, entry.role, nowIso())
-    }
-    for (const message of match.messages) {
-      insertLobbyMessage.run(
-        message.id,
-        match.id,
-        message.authorId,
-        message.system ? 1 : 0,
-        message.quick ? 1 : 0,
-        message.text,
-        message.t,
-        nowIso(),
-      )
-    }
-    if (match.unread > 0) ensureUnread('p-youssef', 'lobby', match.id, match.unread)
-  }
-
-  const insertChannel = stmt(
-    'INSERT INTO channels (id, slug, name, description, members) VALUES (?, ?, ?, ?, ?)',
-  )
-  const insertChannelMessage = stmt(
-    'INSERT INTO channel_messages (id, channel_id, author_id, text, t, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-  )
-  for (const channel of seedChannels) {
-    insertChannel.run(channel.id, channel.slug, channel.name, channel.description, channel.members)
-    for (const message of channel.messages) {
-      insertChannelMessage.run(
-        message.id,
-        channel.id,
-        message.authorId,
-        message.text,
-        message.t,
-        nowIso(),
-      )
-    }
-    if (channel.unread > 0) ensureUnread('p-youssef', 'channel', channel.id, channel.unread)
-  }
-
-  const insertThread = stmt(
-    'INSERT INTO dm_threads (id, a_id, b_id, created_at) VALUES (?, ?, ?, ?)',
-  )
-  const insertDmMessage = stmt(
-    'INSERT INTO dm_messages (id, thread_id, author_id, text, t, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-  )
-  for (const dm of seedDms) {
-    const [a, b] = [dm.playerId, 'p-youssef'].sort()
-    insertThread.run(dm.id, a, b, nowIso())
-    for (const message of dm.messages) {
-      insertDmMessage.run(message.id, dm.id, message.authorId, message.text, message.t, nowIso())
-    }
-    if (dm.unread > 0) ensureUnread('p-youssef', 'dm', dm.id, dm.unread)
-  }
-
-  const insertHistory = stmt(
-    `INSERT INTO history (id, owner_id, venue, kickoff, format, score_for, score_against, result)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-  )
-  const insertCandidate = stmt(
-    'INSERT INTO history_candidates (history_id, player_id) VALUES (?, ?)',
-  )
-  for (const entry of seedHistory) {
-    insertHistory.run(
-      entry.id,
-      'p-youssef',
-      entry.venue,
-      entry.date,
-      entry.format,
-      entry.scoreFor,
-      entry.scoreAgainst,
-      entry.result,
-    )
-    for (const candidate of entry.candidates) insertCandidate.run(entry.id, candidate)
-  }
-
-  const insertNotification = stmt(
-    'INSERT INTO notifications (id, player_id, title, body, icon, unread) VALUES (?, ?, ?, ?, ?, ?)',
-  )
-  for (const notification of seedNotifications) {
-    insertNotification.run(
-      notification.id,
-      'p-youssef',
-      notification.title,
-      notification.body,
-      notification.icon,
-      notification.unread ? 1 : 0,
-    )
+  for (const channel of defaultChannels) {
+    insert.run(channel.id, channel.slug, channel.name, channel.description, channel.members)
   }
 }
 
-const existingPlayers = stmt('SELECT COUNT(*) AS n FROM players').get().n
-if (existingPlayers === 0) {
-  seed()
-  console.log('[matchday] seeded demo data into', dbPath)
-} else {
-  console.log('[matchday] using existing database at', dbPath)
-}
+ensureChannels()
+console.log('[matchday] database ready at', dbPath)

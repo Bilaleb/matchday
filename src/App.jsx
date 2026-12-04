@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Compass, MessageCircle, PlusSquare, User } from 'lucide-react'
+import { Compass, Loader2, MessageCircle, PlusSquare, User } from 'lucide-react'
 import { AppProvider, useApp } from './store/AppStore'
+import { AuthScreen } from './pages/Auth'
+import { Wordmark } from './components/Logo'
 import { Explore } from './pages/Explore'
 import { CreateMatch } from './pages/CreateMatch'
 import { Chats, ChatRoom } from './pages/Chats'
@@ -159,10 +161,34 @@ function Shell() {
   )
 }
 
+function Splash({ label }) {
+  return (
+    <div className="min-h-[100dvh] w-full sm:flex sm:items-center sm:justify-center sm:p-6">
+      <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col items-center justify-center gap-5 bg-[#0B0F19] px-6 sm:min-h-[min(900px,calc(100dvh-3rem))] sm:rounded-[2.5rem] sm:border sm:border-white/10">
+        <div className="pointer-events-none absolute -top-20 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-emerald-500/20 blur-[80px]" />
+        <div className="relative text-center">
+          <Wordmark />
+          <p className="mt-5 flex items-center justify-center gap-2 text-[11px] text-white/45">
+            <Loader2 size={13} className="animate-spin text-emerald-400" /> {label}
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Gate() {
+  const app = useApp()
+  if (app.auth.status === 'checking') return <Splash label="Checking your session…" />
+  if (app.auth.status === 'signedOut') return <AuthScreen />
+  if (!app.me) return <Splash label="Syncing your squad…" />
+  return <Shell />
+}
+
 export default function App() {
   return (
     <AppProvider>
-      <Shell />
+      <Gate />
     </AppProvider>
   )
 }

@@ -1,22 +1,3 @@
-const PLAYER_KEY = 'matchday.playerId'
-const DEFAULT_PLAYER = 'p-youssef'
-
-export function resolvePlayerId() {
-  try {
-    const fromQuery = new URLSearchParams(window.location.search).get('player')
-    if (fromQuery) {
-      localStorage.setItem(PLAYER_KEY, fromQuery)
-      return fromQuery
-    }
-    return localStorage.getItem(PLAYER_KEY) || DEFAULT_PLAYER
-  } catch {
-    return DEFAULT_PLAYER
-  }
-}
-
-// Identity is resolved once per page load. Use ?player=p-karim to open the app as another player.
-export const ME_ID = resolvePlayerId()
-
 export class ApiError extends Error {
   constructor(status, message, retryAfter) {
     super(message)
@@ -31,13 +12,11 @@ async function request(path, { method = 'GET', body } = {}) {
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: {
-        'x-player-id': ME_ID,
-        ...(body ? { 'content-type': 'application/json' } : {}),
-      },
+      credentials: 'same-origin',
+      headers: body ? { 'content-type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
     })
-  } catch (error) {
+  } catch {
     throw new ApiError(0, 'You are offline — changes will sync when you reconnect')
   }
 
@@ -60,6 +39,13 @@ async function request(path, { method = 'GET', body } = {}) {
 export const api = {
   request,
   bootstrap: () => request('/bootstrap'),
+  session: () => request('/auth/me'),
+  signup: (account) => request('/auth/signup', { method: 'POST', body: account }),
+  login: (account) => request('/auth/login', { method: 'POST', body: account }),
+  logout: () => request('/auth/logout', { method: 'POST', body: {} }),
+  changePassword: (passwords) =>
+    request('/auth/password', { method: 'POST', body: passwords }),
+  updateProfile: (profile) => request('/profile', { method: 'PATCH', body: profile }),
   createMatch: (match) => request('/matches', { method: 'POST', body: match }),
   joinMatch: (matchId, role) =>
     request(`/matches/${encodeURIComponent(matchId)}/join`, { method: 'POST', body: { role } }),
@@ -93,8 +79,9 @@ export const api = {
       body: { candidateId },
     }),
   markNotificationsRead: () => request('/notifications/read', { method: 'POST', body: {} }),
-  reset: () => request('/reset', { method: 'POST', body: {} }),
 }
+
+export const googleSignInUrl = '/api/auth/google'
 
 export function subscribeToUpdates(onUpdate) {
   if (typeof EventSource === 'undefined') return () => {}
