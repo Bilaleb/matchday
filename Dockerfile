@@ -1,29 +1,19 @@
-# Matchday API — Node + built-in SQLite (node:sqlite).
-#
-# The SQLite file must live on a persistent disk, so this image is meant for a
-# host that always keeps one instance running with a mounted volume (see
-# render.yaml). It serves only the API: Vercel hosts the SPA and proxies
-# /api/* here.
+# Matchday API — Node + Turso (libSQL). No persistent disk required; the
+# database lives in Turso and is reached via TURSO_DATABASE_URL /
+# TURSO_AUTH_TOKEN. This image serves only the API; Vercel hosts the SPA
+# and proxies /api/* here.
 FROM node:24-bookworm-slim
 
-# Hosts set PORT (10000 on Render); the server reads PORT after API_PORT.
 ENV NODE_ENV=production \
-    NPM_CONFIG_UPDATE_NOTIFIER=false \
-    MATCHDAY_DB=/data/matchday.db
+    NPM_CONFIG_UPDATE_NOTIFIER=false
 
 WORKDIR /app
 
-# Dependencies first so a code change does not reinstall them. The server itself
-# imports nothing at runtime yet, but keep this so adding a package is a no-op.
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY server ./server
 COPY src/data ./src/data
-
-# Mount point for the persistent disk. The host replaces this directory, so the
-# container runs as root to keep the SQLite file writable.
-RUN mkdir -p /data
 
 EXPOSE 10000
 
