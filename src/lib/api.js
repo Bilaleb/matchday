@@ -84,15 +84,9 @@ export const api = {
 export const googleSignInUrl = '/api/auth/google'
 
 export function subscribeToUpdates(onUpdate) {
-  if (typeof EventSource === 'undefined') return () => {}
-  const source = new EventSource('/api/events')
-  let timer = null
-  source.onmessage = () => {
-    clearTimeout(timer)
-    timer = setTimeout(onUpdate, 180)
-  }
-  return () => {
-    clearTimeout(timer)
-    source.close()
-  }
+  // Live push (SSE) is not available on serverless hosts, so this is a no-op.
+  // Live data still arrives via the periodic poll in AppStore (every 15s) and
+  // after every mutation (the server returns fresh state). Keeping the
+  // signature lets callers stay unchanged.
+  return () => {}
 }

@@ -114,6 +114,13 @@ function isHttps(req) {
   return String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https'
 }
 
+function appendCookie(res, cookieStr) {
+  const existing = res.getHeader('set-cookie')
+  if (!existing) res.setHeader('set-cookie', cookieStr)
+  else if (Array.isArray(existing)) res.setHeader('set-cookie', [...existing, cookieStr])
+  else res.setHeader('set-cookie', [existing, cookieStr])
+}
+
 function setSessionCookie(req, res, token) {
   const parts = [
     `${auth.SESSION_COOKIE}=${token}`,
@@ -123,11 +130,11 @@ function setSessionCookie(req, res, token) {
     'Max-Age=2592000',
   ]
   if (isHttps(req)) parts.push('Secure')
-  res.setHeader('set-cookie', parts.join('; '))
+  appendCookie(res, parts.join('; '))
 }
 
 function clearSessionCookie(res) {
-  res.setHeader('set-cookie', `${auth.SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`)
+  appendCookie(res, `${auth.SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`)
 }
 
 function clientAddress(req) {
@@ -202,7 +209,7 @@ async function currentPlayer(req) {
 }
 
 /* ---------- Google OAuth ---------- */
-const googleStates = new Map()
+const OAUTH_STATE_COOKIE = 'matchday_oauth_state'
 
 function isPrivateAddress(host) {
   const name = host.replace(/^\[/, '').split(/[\]:]/)[0]
@@ -249,7 +256,17 @@ async function startGoogleSignIn(req, res) {
   }
   const redirectUri = googleRedirectUri(req)
   const state = randomBytes(16).toString('hex')
-  googleStates.set(state, Date.now() + 10 * 60 * 1000)
+  // State is kept in a short-lived HttpOnly cookie instead of server memory so
+  // it survives serverless cold starts / multiple instances.
+  const cookieParts = [
+    `${OAUTH_STATE_COOKIE}=${state}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=600',
+  ]
+  if (isHttps(req)) cookieParts.push('Secure')
+  res.setHeader('set-cookie', cookieParts.join('; '))
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID,
     redirect_uri: redirectUri,
@@ -265,10 +282,12 @@ async function finishGoogleSignIn(req, res, url) {
   const error = url.searchParams.get('error')
   const state = url.searchParams.get('state')
   const code = url.searchParams.get('code')
-  const expected = state ? googleStates.get(state) : null
-  if (state) googleStates.delete(state)
+  const cookies = readCookies(req)
+  const storedState = cookies[OAUTH_STATE_COOKIE]
+  // Clear the state cookie regardless of outcome.
+  appendCookie(res, `${OAUTH_STATE_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${isHttps(req) ? '; Secure' : ''}`)
 
-  if (error || !code || !expected || expected < Date.now()) {
+  if (error || !code || !state || !storedState || storedState !== state) {
     return redirect(res, '/?authError=google')
   }
 
@@ -548,7 +567,7 @@ async function tryStatic(req, res, pathname) {
   }
 }
 
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`)
 
   try {
@@ -562,7 +581,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (url.pathname === '/api/events' && req.method === 'GET') {
-      return openStream(req, res)
+      // SSE live push is not available on serverless hosts (connection lifetime
+      // limits). Clients poll /api/bootstrap instead (see src/lib/api.js).
+      res.writeHead(204, { 'cache-control': 'no-store' })
+      return res.end()
     }
 
     if (url.pathname.startsWith('/api/')) {
@@ -591,8 +613,11 @@ const server = http.createServer(async (req, res) => {
       })
     } else res.end()
   }
-})
+}
 
+const server = http.createServer(handleRequest)
+
+if (!process.env.VERCEL) {
 server.listen(PORT, HOST, () => {
   console.log(`[matchday] API listening on http://${HOST}:${PORT}`)
   if (auth.googleEnabled()) {
@@ -607,6 +632,7 @@ server.listen(PORT, HOST, () => {
   console.log(`[matchday] Google sign-in ${auth.googleEnabled() ? 'enabled' : 'not configured (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)'}`)
   console.log(`[matchday] static build ${existsSync(distDir) ? 'served from dist/' : 'not built yet (dev uses Vite)'}`)
 })
+}
 
 function shutdown() {
   for (const res of streams) {
@@ -624,3 +650,6 @@ function shutdown() {
 
 process.on('SIGINT', shutdown)
 process.on('SIGTERM', shutdown)
+
+export default handleRequest
+export { handleRequest }
