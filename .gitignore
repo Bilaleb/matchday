@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.DS_Store
+
+# Local backend data
+server/data/*.db
+server/data/*.db-shm
+server/data/*.db-wal

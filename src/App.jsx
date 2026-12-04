@@ -1,0 +1,168 @@
+import { useEffect, useState } from 'react'
+import { Compass, MessageCircle, PlusSquare, User } from 'lucide-react'
+import { AppProvider, useApp } from './store/AppStore'
+import { Explore } from './pages/Explore'
+import { CreateMatch } from './pages/CreateMatch'
+import { Chats, ChatRoom } from './pages/Chats'
+import { Lobby } from './pages/Lobby'
+import { Profile } from './pages/Profile'
+import { InstallPrompt } from './components/InstallPrompt'
+import { Toast } from './components/ui'
+
+const TABS = [
+  { id: 'explore', label: 'Explore', icon: Compass },
+  { id: 'create', label: 'Create', icon: PlusSquare },
+  { id: 'chats', label: 'Chats', icon: MessageCircle },
+  { id: 'profile', label: 'Profile', icon: User },
+]
+
+function Shell() {
+  const app = useApp()
+  const [tab, setTab] = useState('explore')
+  const [overlay, setOverlay] = useState(null)
+  const [city, setCity] = useState(() => localStorage.getItem('matchday.city') || 'Casablanca')
+
+  const changeCity = (next) => {
+    setCity(next)
+    try {
+      localStorage.setItem('matchday.city', next)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  useEffect(() => {
+    const matchDeepLink = window.location.hash.match(/#\/match\/([\w-]+)/)
+    if (matchDeepLink) {
+      setOverlay({ type: 'lobby', id: matchDeepLink[1] })
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    }
+    if (new URLSearchParams(window.location.search).get('create')) {
+      setTab('create')
+      window.history.replaceState(null, '', window.location.pathname)
+    }
+  }, [])
+
+  const unreadLobbies = app.matches
+    .filter((match) => match.squad.some((entry) => entry.playerId === app.me.id))
+    .reduce((sum, match) => sum + (match.unread || 0), 0)
+  const unread =
+    unreadLobbies +
+    app.channels.reduce((sum, channel) => sum + (channel.unread || 0), 0) +
+    app.dms.reduce((sum, dm) => sum + (dm.unread || 0), 0)
+
+  const openLobby = (id, initialTab = 'lineup') => setOverlay({ type: 'lobby', id, initialTab })
+  const openDm = (playerId) => setOverlay({ type: 'dm', id: playerId })
+
+  const handleJoin = (id) => {
+    app.joinMatch(id)
+    app.showToast('Spot added — confirm it in the lobby')
+    openLobby(id)
+  }
+
+  return (
+    <div className="min-h-[100dvh] w-full sm:flex sm:items-center sm:justify-center sm:p-6">
+      <div className="relative mx-auto flex h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden bg-[#0B0F19] sm:h-[min(900px,calc(100dvh-3rem))] sm:rounded-[2.5rem] sm:border sm:border-white/10 sm:shadow-[0_40px_90px_-30px_rgba(0,0,0,0.95)]">
+        <div className="pointer-events-none absolute -top-28 left-1/2 z-0 h-64 w-64 -translate-x-1/2 rounded-full bg-emerald-500/20 blur-[80px]" />
+        <div className="pointer-events-none absolute bottom-24 -right-16 z-0 h-48 w-48 rounded-full bg-emerald-700/10 blur-[70px]" />
+
+        {overlay ? (
+          overlay.type === 'lobby' ? (
+            <div key={`lobby-${overlay.id}`} className="relative z-10 flex-1 overflow-y-auto px-4 pb-6 no-scrollbar">
+              <Lobby
+                matchId={overlay.id}
+                initialTab={overlay.initialTab}
+                onBack={() => setOverlay(null)}
+                onOpenDm={openDm}
+              />
+            </div>
+          ) : (
+            <div key={`${overlay.type}-${overlay.id}`} className="relative z-10 flex-1 overflow-hidden px-4">
+              <ChatRoom kind={overlay.type} id={overlay.id} onBack={() => setOverlay(null)} />
+            </div>
+          )
+        ) : (
+          <div key={tab} className="relative z-10 flex-1 overflow-y-auto px-4 pb-28 no-scrollbar">
+            {tab === 'explore' && (
+              <Explore
+                city={city}
+                onCityChange={changeCity}
+                onOpenMatch={openLobby}
+                onJoin={handleJoin}
+                onCreate={() => setTab('create')}
+                onOpenChats={() => setTab('chats')}
+              />
+            )}
+            {tab === 'create' && (
+              <CreateMatch
+                city={city}
+                onPublished={(matchId) => {
+                  setTab('explore')
+                  openLobby(matchId, 'chat')
+                }}
+              />
+            )}
+            {tab === 'chats' && (
+              <Chats
+                onOpenLobby={openLobby}
+                onOpenChannel={(id) => setOverlay({ type: 'channel', id })}
+                onOpenDm={openDm}
+              />
+            )}
+            {tab === 'profile' && <Profile />}
+          </div>
+        )}
+
+        {!overlay && (
+          <>
+            <InstallPrompt />
+            <nav className="absolute inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-6">
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 top-0 bg-gradient-to-t from-[#0B0F19] via-[#0B0F19]/85 to-transparent" />
+              <div className="glass-strong relative flex items-center justify-between rounded-2xl px-1.5 py-1.5">
+                {TABS.map((item) => {
+                  const active = tab === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => setTab(item.id)}
+                      className={`relative flex flex-1 flex-col items-center gap-1 rounded-xl py-2 transition ${
+                        active ? 'text-emerald-300' : 'text-white/40'
+                      }`}
+                      aria-label={item.label}
+                      aria-current={active ? 'page' : undefined}
+                    >
+                      <span
+                        className={`relative grid h-7 w-10 place-items-center rounded-lg transition ${
+                          active ? 'bg-emerald-500/15' : ''
+                        }`}
+                      >
+                        <item.icon size={18} strokeWidth={active ? 2.4 : 1.9} />
+                        {item.id === 'chats' && unread > 0 && (
+                          <span className="absolute -right-0.5 -top-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-amber-500 px-1 text-[8px] font-bold text-[#1a1002] ring-2 ring-[#0B0F19]">
+                            {unread}
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-[9.5px] font-semibold tracking-wide">{item.label}</span>
+                      {active && <span className="absolute -bottom-1 h-1 w-6 rounded-full bg-emerald-400" />}
+                    </button>
+                  )
+                })}
+              </div>
+            </nav>
+          </>
+        )}
+
+        <Toast toast={app.toast} />
+      </div>
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <AppProvider>
+      <Shell />
+    </AppProvider>
+  )
+}

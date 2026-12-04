@@ -1,0 +1,56 @@
+{
+  "id": "/",
+  "name": "Matchday — Book a pitch. Find your squad.",
+  "short_name": "Matchday",
+  "description": "Book amateur football pitches, fill your lineup and chat with local players before kickoff.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#0B0F19",
+  "theme_color": "#0B0F19",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["sports", "social", "lifestyle"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Explore matches",
+      "short_name": "Explore",
+      "url": "/",
+      "description": "Find a pitch near you tonight"
+    },
+    {
+      "name": "Create a match",
+      "short_name": "Create",
+      "url": "/?create=1",
+      "description": "Host a game and fill the squad"
+    }
+  ]
+}

@@ -1,0 +1,345 @@
+import { useMemo, useState } from 'react'
+import {
+  Bell,
+  Check,
+  ChevronDown,
+  Clock,
+  LayoutGrid,
+  Map,
+  MapPin,
+  MessageSquare,
+  Award,
+  AlertTriangle,
+  CloudOff,
+  Plus,
+} from 'lucide-react'
+import { useApp } from '../store/AppStore'
+import { Wordmark } from '../components/Logo'
+import { MatchCard } from '../components/MatchCard'
+import { PitchMap } from '../components/PitchMap'
+import { Badge, EmptyState, Modal, Pill, Segmented } from '../components/ui'
+import { cities } from '../data/seed'
+import { dayLabel, isTomorrow, isWeekend } from '../lib/utils'
+
+const FORMATS = ['All', '5v5', '7v7', '11v11']
+const DAYS = ['All', 'Today', 'Tomorrow', 'Weekend']
+const SKILLS = ['All', 'Casual', 'Balanced', 'Competitive']
+
+const NOTIF_ICONS = {
+  clock: Clock,
+  alert: AlertTriangle,
+  chat: MessageSquare,
+  award: Award,
+}
+
+export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats }) {
+  const app = useApp()
+  const [format, setFormat] = useState('All')
+  const [day, setDay] = useState('All')
+  const [skill, setSkill] = useState('All')
+  const [view, setView] = useState('feed')
+  const [cityOpen, setCityOpen] = useState(false)
+  const [notifOpen, setNotifOpen] = useState(false)
+
+  const unreadNotifications = app.notifications.filter((n) => n.unread).length
+
+  const cityMatches = useMemo(
+    () =>
+      app.matches
+        .filter((m) => m.city === city && m.visibility === 'public')
+        .sort((a, b) => new Date(a.kickoff) - new Date(b.kickoff)),
+    [app.matches, city],
+  )
+
+  const matches = useMemo(() => {
+    return cityMatches.filter((match) => {
+      if (format !== 'All' && match.format !== format) return false
+      if (skill !== 'All' && match.skill !== skill) return false
+      if (day === 'Today' && dayLabel(match.kickoff) !== 'Today') return false
+      if (day === 'Tomorrow' && !isTomorrow(match.kickoff)) return false
+      if (day === 'Weekend' && !isWeekend(match.kickoff)) return false
+      return true
+    })
+  }, [cityMatches, format, day, skill])
+
+  const joinedIds = app.matches
+    .filter((m) => m.squad.some((s) => s.playerId === app.me.id))
+    .map((m) => m.id)
+  const openSpots = matches.reduce((sum, m) => sum + Math.max(0, m.maxPlayers - m.squad.length), 0)
+  const filterCount = [format !== 'All', day !== 'All', skill !== 'All'].filter(Boolean).length
+
+  const clearFilters = () => {
+    setFormat('All')
+    setDay('All')
+    setSkill('All')
+  }
+
+  const handleJoin = (id) => {
+    app.joinMatch(id)
+    app.showToast('Spot added — confirm it in the lobby')
+    onOpenMatch(id)
+  }
+
+  const openNotifications = () => {
+    setNotifOpen(true)
+    app.markNotificationsRead()
+  }
+
+  return (
+    <div className="pb-6">
+      <header className="sticky top-0 z-30 -mx-4 mb-4 border-b border-white/[0.06] bg-[#0B0F19]/85 px-4 pb-3 pt-4 backdrop-blur-xl">
+        <div className="flex items-center justify-between">
+          <Wordmark />
+          <div className="flex items-center gap-2">
+            <button
+              onClick={openNotifications}
+              className="relative grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70 transition hover:bg-white/10"
+              aria-label="Notifications"
+            >
+              <Bell size={16} />
+              {unreadNotifications > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-[#1a1002] ring-2 ring-[#0B0F19]">
+                  {unreadNotifications}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        <button
+          onClick={() => setCityOpen(true)}
+          className="mt-3 flex w-full items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.035] px-3 py-2 text-left"
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <MapPin size={14} className="shrink-0 text-emerald-400" />
+            <span className="min-w-0">
+              <span className="block truncate text-[13px] font-semibold text-white">{city}</span>
+              <span className="block text-[10px] text-white/40">
+                {cityMatches.length} pitch{cityMatches.length === 1 ? '' : 'es'} live near you
+              </span>
+            </span>
+          </span>
+          <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-white/40">
+            Change <ChevronDown size={13} />
+          </span>
+        </button>
+      </header>
+
+      <div className="mb-4 flex items-end justify-between px-1">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-400/80">
+            {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}
+          </p>
+          <h1 className="mt-1 font-display text-[22px] font-bold leading-tight tracking-tight text-white">
+            Find your next game
+          </h1>
+        </div>
+        <button
+          onClick={() => setView(view === 'feed' ? 'map' : 'feed')}
+          className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-emerald-300"
+          aria-label="Toggle map"
+        >
+          {view === 'feed' ? <Map size={17} /> : <LayoutGrid size={17} />}
+        </button>
+      </div>
+
+      <div className="-mx-4 mb-4 space-y-2 overflow-x-auto px-4 no-scrollbar">
+        <div className="flex gap-2">
+          {FORMATS.map((option) => (
+            <Pill key={option} active={format === option} onClick={() => setFormat(option)}>
+              {option === 'All' ? 'All formats' : option}
+            </Pill>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          {DAYS.map((option) => (
+            <Pill key={option} active={day === option} onClick={() => setDay(option)}>
+              {option === 'All' ? 'Any day' : option}
+            </Pill>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          {SKILLS.map((option) => (
+            <Pill key={option} active={skill === option} onClick={() => setSkill(option)}>
+              {option === 'All' ? 'All levels' : option}
+            </Pill>
+          ))}
+        </div>
+      </div>
+
+      <div className="mb-4">
+        <Segmented
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'feed', label: 'Match feed', icon: <LayoutGrid size={13} /> },
+            { value: 'map', label: 'Pitch map', icon: <Map size={13} /> },
+          ]}
+        />
+      </div>
+
+      <div className="mb-3 flex items-center justify-between px-1">
+        <p className="text-[11px] text-white/45">
+          <span className="font-semibold text-white/80">{matches.length} matches</span>
+          {filterCount > 0 ? ` · ${filterCount} filter${filterCount > 1 ? 's' : ''} on` : ' near you'}
+        </p>
+        <div className="flex items-center gap-2">
+          {filterCount > 0 && (
+            <button onClick={clearFilters} className="text-[11px] font-semibold text-emerald-400">
+              Reset
+            </button>
+          )}
+          <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-white/50">
+            {openSpots} spots open
+          </span>
+        </div>
+      </div>
+
+      {view === 'map' ? (
+        matches.length ? (
+          <PitchMap
+            matches={matches}
+            onOpen={onOpenMatch}
+            onJoin={handleJoin}
+            joinedIds={joinedIds}
+            squadsFor={app.squadsFor}
+          />
+        ) : (
+          <EmptyState
+            icon={<MapPin size={20} />}
+            title="No pins on this map"
+            body="Nothing matches those filters in this city yet. Widen the day or format to see more pitches."
+            action={
+              <button
+                onClick={clearFilters}
+                className="mt-1 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-300"
+              >
+                Clear filters
+              </button>
+            }
+          />
+        )
+      ) : matches.length ? (
+        <div className="space-y-3">
+          {matches.map((match) => (
+            <MatchCard
+              key={match.id}
+              match={match}
+              squadsFor={app.squadsFor}
+              joined={joinedIds.includes(match.id)}
+              onOpen={onOpenMatch}
+              onJoin={handleJoin}
+            />
+          ))}
+          <button
+            onClick={onCreate}
+            className="glass flex w-full items-center justify-center gap-2 rounded-2xl border-dashed py-4 text-xs font-semibold text-white/55"
+          >
+            <Plus size={14} /> Can't find your pitch? Create a match
+          </button>
+        </div>
+      ) : cityMatches.length === 0 ? (
+        <EmptyState
+          icon={<CloudOff size={20} />}
+          title={`No matches in ${city} yet`}
+          body="Matchday is live in Casablanca first. Switch city, or post the first game and fill it from the locker room."
+          action={
+            <button
+              onClick={() => {
+                onCityChange('Casablanca')
+                setCityOpen(false)
+              }}
+              className="mt-1 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-300"
+            >
+              Back to Casablanca
+            </button>
+          }
+        />
+      ) : (
+        <EmptyState
+          icon={<MapPin size={20} />}
+          title="No matches fit those filters"
+          body="Try a different day, format or skill tier — new lobbies are posted every evening."
+          action={
+            <button
+              onClick={clearFilters}
+              className="mt-1 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-300"
+            >
+              Clear filters
+            </button>
+          }
+        />
+      )}
+
+      <Modal open={cityOpen} onClose={() => setCityOpen(false)} title="Choose your city">
+        <p className="-mt-2 mb-3 text-[11px] text-white/45">
+          Matchday shows pitches within your city. We are expanding every month.
+        </p>
+        <div className="space-y-1.5">
+          {cities.map((option) => {
+            const count = app.matches.filter(
+              (m) => m.city === option && m.visibility === 'public',
+            ).length
+            const active = option === city
+            return (
+              <button
+                key={option}
+                onClick={() => {
+                  onCityChange(option)
+                  setCityOpen(false)
+                }}
+                className={`flex w-full items-center justify-between rounded-xl border px-3 py-3 text-left transition ${
+                  active
+                    ? 'border-emerald-400/30 bg-emerald-500/10'
+                    : 'border-white/[0.06] bg-white/[0.03] hover:bg-white/[0.06]'
+                }`}
+              >
+                <span>
+                  <span className="block text-[13px] font-semibold text-white">{option}</span>
+                  <span className="block text-[10.5px] text-white/40">
+                    {count > 0 ? `${count} live matches` : 'No matches yet'}
+                  </span>
+                </span>
+                {active && <Check size={16} className="text-emerald-400" />}
+              </button>
+            )
+          })}
+        </div>
+      </Modal>
+
+      <Modal open={notifOpen} onClose={() => setNotifOpen(false)} title="Notifications">
+        <div className="space-y-2">
+          {app.notifications.map((notification) => {
+            const Icon = NOTIF_ICONS[notification.icon] || Bell
+            return (
+              <div
+                key={notification.id}
+                className="flex items-start gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] p-3"
+              >
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-500/15 text-emerald-300">
+                  <Icon size={15} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[12px] font-semibold text-white">{notification.title}</p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-white/45">{notification.body}</p>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+        <button
+          onClick={() => {
+            setNotifOpen(false)
+            onOpenChats()
+          }}
+          className="mt-4 w-full rounded-xl bg-emerald-500/15 py-2.5 text-xs font-bold text-emerald-300"
+        >
+          Open chats
+        </button>
+        <div className="mt-2 flex justify-center">
+          <Badge tone="pitch">All caught up</Badge>
+        </div>
+      </Modal>
+    </div>
+  )
+}
