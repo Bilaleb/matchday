@@ -1,0 +1,20 @@
+# Only the API image is built here, and it needs server/ + src/data only.
+node_modules
+dist
+tools
+api
+vercel.json
+README.md
+index.html
+vite.config.js
+public
+
+# Never bake local secrets or local databases into the image.
+.env
+.env.*
+!.env.example
+server/data
+*.log
+.git
+.gitignore
+.DS_Store

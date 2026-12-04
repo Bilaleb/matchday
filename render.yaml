@@ -1,0 +1,40 @@
+# Render Blueprint for the Matchday API (Node + SQLite).
+#
+# Vercel hosts the SPA and proxies /api/* here, so this service owns the
+# sessions, the Google OAuth callback and the SQLite file on its disk.
+#
+# First deploy: Render Dashboard → New → Blueprint → pick this repo. Render asks
+# for GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (marked sync: false below) and
+# then gives the service a public URL — copy that URL into Vercel as API_ORIGIN.
+#
+# Persistent disks need a paid instance type (starter or higher) and a service
+# that never scales to zero, so keep this at ONE instance: pending Google OAuth
+# states and live SSE connections are held in memory.
+services:
+  - type: web
+    name: matchday-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /api/health
+    # Confirm the real URL on the service page; if the name is taken Render
+    # appends a suffix.
+    envVars:
+      # SQLite lives on the disk mounted below.
+      - key: MATCHDAY_DB
+        value: /data/matchday.db
+      # Public URL of the Vercel site. Google sends the browser back to this
+      # origin, and Vercel proxies the callback here, so the backend must know
+      # it even though the request host is the Vercel domain.
+      - key: GOOGLE_REDIRECT_URI
+        value: https://matchday-mu-nine.vercel.app/api/auth/google/callback
+      # Set these in the Render dashboard, not in the repo.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+    disk:
+      name: matchday-data
+      mountPath: /data
+      sizeGB: 1
