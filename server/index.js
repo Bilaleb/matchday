@@ -216,7 +216,17 @@ function isPrivateAddress(host) {
 }
 
 function googleRedirectUri(req) {
-  if (process.env.GOOGLE_REDIRECT_URI) return process.env.GOOGLE_REDIRECT_URI
+  const configured = process.env.GOOGLE_REDIRECT_URI
+  if (configured) {
+    // Tolerate an accidentally pasted duplicate such as
+    // "https://host/cb(https://host/cb)" by extracting the first clean URL.
+    const match = String(configured).match(/https?:\/\/[^\s()]+/i)
+    const clean = match ? match[0].replace(/\/+$/, '') : String(configured).trim()
+    if (clean && clean !== configured.trim()) {
+      console.warn('[matchday] sanitized GOOGLE_REDIRECT_URI from', configured, 'to', clean)
+    }
+    return clean
+  }
   const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim()
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost:8787')
   // Google refuses private-IP callbacks, and a proxied dev host often resolves
@@ -274,7 +284,16 @@ async function finishGoogleSignIn(req, res, url) {
         grant_type: 'authorization_code',
       }).toString(),
     })
-    if (!tokenResponse.ok) throw new Error(`token exchange failed (${tokenResponse.status})`)
+    if (!tokenResponse.ok) {
+      let detail = ''
+      try {
+        const errBody = await tokenResponse.json()
+        detail = errBody?.error_description || errBody?.error || ''
+      } catch {
+        /* ignore */
+      }
+      throw new Error(`token exchange failed (${tokenResponse.status})${detail ? ': ' + detail : ''}`)
+    }
     const tokens = await tokenResponse.json()
 
     const profileResponse = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
@@ -576,6 +595,15 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`[matchday] API listening on http://${HOST}:${PORT}`)
+  if (auth.googleEnabled()) {
+    if (process.env.GOOGLE_CLIENT_SECRET === process.env.GOOGLE_CLIENT_ID) {
+      console.warn('[matchday] WARNING: GOOGLE_CLIENT_SECRET equals GOOGLE_CLIENT_ID; Google token exchange will fail. Set the real client secret from Google Cloud Console.')
+    }
+    const redirect = process.env.GOOGLE_REDIRECT_URI
+    if (redirect && redirect !== redirect.match(/https?:\/\/[^\s()]+/i)?.[0]) {
+      console.warn('[matchday] WARNING: GOOGLE_REDIRECT_URI looked malformed and was sanitized.')
+    }
+  }
   console.log(`[matchday] Google sign-in ${auth.googleEnabled() ? 'enabled' : 'not configured (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)'}`)
   console.log(`[matchday] static build ${existsSync(distDir) ? 'served from dist/' : 'not built yet (dev uses Vite)'}`)
 })
