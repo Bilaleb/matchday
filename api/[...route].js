@@ -39,6 +39,25 @@ function sendJson(res, status, body) {
   res.end(JSON.stringify(body))
 }
 
+function upstreamUrl(req) {
+  // Vercel invokes this catch-all with `req.query.route` holding the path
+  // segments after /api. Build the upstream path from that so we never depend
+  // on how Vercel shapes `req.url` (it has been observed to drop the /api
+  // prefix, which made every call 404 on the API host).
+  const route = req.query?.route
+  let path
+  if (Array.isArray(route) && route.length) {
+    path = '/api/' + route.map((segment) => encodeURIComponent(String(segment))).join('/')
+  } else if (typeof route === 'string' && route) {
+    path = '/api/' + encodeURIComponent(route)
+  } else {
+    const url = req.url || '/'
+    path = url.startsWith('/api') ? url.split('?')[0] : '/api' + (url.startsWith('/') ? url : '/' + url)
+  }
+  const queryIndex = String(req.url || '').indexOf('?')
+  return API_ORIGIN + path + (queryIndex >= 0 ? req.url.slice(queryIndex) : '')
+}
+
 export default async function handler(req, res) {
   if (!API_ORIGIN) {
     sendJson(res, 503, {
@@ -61,7 +80,7 @@ export default async function handler(req, res) {
 
   let upstream
   try {
-    upstream = await fetch(API_ORIGIN + req.url, {
+    upstream = await fetch(upstreamUrl(req), {
       method: req.method,
       headers,
       body: req.method === 'GET' || req.method === 'HEAD' ? undefined : Buffer.concat(chunks),
