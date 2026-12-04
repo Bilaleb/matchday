@@ -195,8 +195,8 @@ function readBody(req) {
   })
 }
 
-function currentPlayer(req) {
-  const playerId = auth.sessionPlayer(sessionToken(req))
+async function currentPlayer(req) {
+  const playerId = await auth.sessionPlayer(sessionToken(req))
   if (!playerId) throw new store.HttpError(401, 'Sign in to continue')
   return playerId
 }
@@ -230,8 +230,8 @@ function googleRedirectUri(req) {
   return `${proto}://${host}/api/auth/google/callback`
 }
 
-function startGoogleSignIn(req, res) {
-  if (!auth.googleEnabled()) {
+async function startGoogleSignIn(req, res) {
+  if (!await auth.googleEnabled()) {
     throw new store.HttpError(
       503,
       'Google sign-in is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on the server.',
@@ -283,7 +283,7 @@ async function finishGoogleSignIn(req, res, url) {
     if (!profileResponse.ok) throw new Error(`profile lookup failed (${profileResponse.status})`)
     const profile = await profileResponse.json()
 
-    const session = auth.loginWithGoogle({
+    const session = await auth.loginWithGoogle({
       googleId: profile.sub,
       email: profile.email,
       name: profile.name,
@@ -306,36 +306,38 @@ const routes = [
   [
     'GET',
     /^\/api\/auth\/me$/,
-    (req, res) => {
-      const playerId = auth.sessionPlayer(sessionToken(req))
-      const state = playerId ? store.bootstrap(playerId) : null
-      sendJson(res, 200, { me: state?.me || null, googleEnabled: auth.googleEnabled() })
+    async (req, res) => {
+      const playerId = await auth.sessionPlayer(sessionToken(req))
+      const state = playerId ? await store.bootstrap(playerId) : null
+      sendJson(res, 200, { me: state?.me || null, googleEnabled: await auth.googleEnabled() })
     },
   ],
   [
     'POST',
     /^\/api\/auth\/signup$/,
-    (req, res, match, { body }) => {
-      const session = auth.signup(body)
+    async (req, res, match, { body }) => {
+      const session = await auth.signup(body)
       setSessionCookie(req, res, session.token)
       broadcast()
-      sendJson(res, 201, { me: store.bootstrap(session.playerId)?.me || null })
+      const state = await store.bootstrap(session.playerId)
+      sendJson(res, 201, { me: state?.me || null })
     },
   ],
   [
     'POST',
     /^\/api\/auth\/login$/,
-    (req, res, match, { body }) => {
-      const session = auth.login(body)
+    async (req, res, match, { body }) => {
+      const session = await auth.login(body)
       setSessionCookie(req, res, session.token)
-      sendJson(res, 200, { me: store.bootstrap(session.playerId)?.me || null })
+      const state = await store.bootstrap(session.playerId)
+      sendJson(res, 200, { me: state?.me || null })
     },
   ],
   [
     'POST',
     /^\/api\/auth\/logout$/,
-    (req, res) => {
-      auth.destroySession(sessionToken(req))
+    async (req, res) => {
+      await auth.destroySession(sessionToken(req))
       clearSessionCookie(res)
       sendJson(res, 200, { ok: true })
     },
@@ -343,31 +345,31 @@ const routes = [
   [
     'POST',
     /^\/api\/auth\/password$/,
-    (req, res, match, { body, playerId }) => {
-      auth.changePassword(playerId, body, sessionToken(req))
-      sendJson(res, 200, { state: store.bootstrap(playerId) })
+    async (req, res, match, { body, playerId }) => {
+      await auth.changePassword(playerId, body, sessionToken(req))
+      sendJson(res, 200, { state: await store.bootstrap(playerId) })
     },
   ],
-  ['GET', /^\/api\/auth\/google$/, (req, res) => startGoogleSignIn(req, res)],
+  ['GET', /^\/api\/auth\/google$/, async (req, res) => startGoogleSignIn(req, res)],
   [
     'GET',
     /^\/api\/auth\/google\/callback$/,
-    (req, res, match, { url }) => finishGoogleSignIn(req, res, url),
+    async (req, res, match, { url }) => finishGoogleSignIn(req, res, url),
   ],
   [
     'PATCH',
     /^\/api\/profile$/,
-    (req, res, match, { body, playerId }) => {
-      auth.updateProfile(playerId, body)
+    async (req, res, match, { body, playerId }) => {
+      await auth.updateProfile(playerId, body)
       broadcast()
-      sendJson(res, 200, { state: store.bootstrap(playerId) })
+      sendJson(res, 200, { state: await store.bootstrap(playerId) })
     },
   ],
   [
     'GET',
     /^\/api\/bootstrap$/,
-    (req, res, match, { playerId }) => {
-      const state = store.bootstrap(playerId)
+    async (req, res, match, { playerId }) => {
+      const state = await store.bootstrap(playerId)
       if (!state) throw new store.HttpError(404, 'Player not found')
       sendJson(res, 200, { state })
     },
@@ -375,8 +377,8 @@ const routes = [
   [
     'POST',
     /^\/api\/matches$/,
-    (req, res, match, { body, playerId }) => {
-      const state = store.createMatch(playerId, body)
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.createMatch(playerId, body)
       broadcast()
       sendJson(res, 201, { state })
     },
@@ -384,8 +386,8 @@ const routes = [
   [
     'POST',
     /^\/api\/matches\/([\w-]+)\/join$/,
-    (req, res, match, { body, playerId }) => {
-      const state = store.joinMatch(playerId, match[1], body.role)
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.joinMatch(playerId, match[1], body.role)
       broadcast()
       sendJson(res, 200, { state })
     },
@@ -393,8 +395,8 @@ const routes = [
   [
     'POST',
     /^\/api\/matches\/([\w-]+)\/lock$/,
-    (req, res, match, { playerId }) => {
-      const state = store.lockSpot(playerId, match[1])
+    async (req, res, match, { playerId }) => {
+      const state = await store.lockSpot(playerId, match[1])
       broadcast()
       sendJson(res, 200, { state })
     },
@@ -402,8 +404,8 @@ const routes = [
   [
     'POST',
     /^\/api\/matches\/([\w-]+)\/poll$/,
-    (req, res, match, { body, playerId }) => {
-      const state = store.votePoll(playerId, match[1], body.side)
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.votePoll(playerId, match[1], body.side)
       broadcast()
       sendJson(res, 200, { state })
     },
@@ -411,8 +413,8 @@ const routes = [
   [
     'POST',
     /^\/api\/matches\/([\w-]+)\/messages$/,
-    (req, res, match, { body, playerId }) => {
-      const state = store.postLobbyMessage(playerId, match[1], body.text, body.quick)
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.postLobbyMessage(playerId, match[1], body.text, body.quick)
       broadcast()
       sendJson(res, 201, { state })
     },
@@ -420,16 +422,16 @@ const routes = [
   [
     'POST',
     /^\/api\/matches\/([\w-]+)\/read$/,
-    (req, res, match, { playerId }) => {
-      const state = store.markLobbyRead(playerId, match[1])
+    async (req, res, match, { playerId }) => {
+      const state = await store.markLobbyRead(playerId, match[1])
       sendJson(res, 200, { state })
     },
   ],
   [
     'POST',
     /^\/api\/channels\/([\w-]+)\/messages$/,
-    (req, res, match, { body, playerId }) => {
-      const state = store.postChannelMessage(playerId, match[1], body.text)
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.postChannelMessage(playerId, match[1], body.text)
       broadcast()
       sendJson(res, 201, { state })
     },
@@ -437,24 +439,24 @@ const routes = [
   [
     'POST',
     /^\/api\/channels\/([\w-]+)\/read$/,
-    (req, res, match, { playerId }) => {
-      const state = store.markChannelRead(playerId, match[1])
+    async (req, res, match, { playerId }) => {
+      const state = await store.markChannelRead(playerId, match[1])
       sendJson(res, 200, { state })
     },
   ],
   [
     'POST',
     /^\/api\/dms\/([\w-]+)\/ensure$/,
-    (req, res, match, { playerId }) => {
-      const state = store.ensureDm(playerId, match[1])
+    async (req, res, match, { playerId }) => {
+      const state = await store.ensureDm(playerId, match[1])
       sendJson(res, 200, { state })
     },
   ],
   [
     'POST',
     /^\/api\/dms\/([\w-]+)\/messages$/,
-    (req, res, match, { body, playerId }) => {
-      const state = store.postDmMessage(playerId, match[1], body.text)
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.postDmMessage(playerId, match[1], body.text)
       broadcast()
       sendJson(res, 201, { state })
     },
@@ -462,16 +464,16 @@ const routes = [
   [
     'POST',
     /^\/api\/dms\/([\w-]+)\/read$/,
-    (req, res, match, { playerId }) => {
-      const state = store.markDmRead(playerId, match[1])
+    async (req, res, match, { playerId }) => {
+      const state = await store.markDmRead(playerId, match[1])
       sendJson(res, 200, { state })
     },
   ],
   [
     'POST',
     /^\/api\/history\/([\w-]+)\/vote$/,
-    (req, res, match, { body, playerId }) => {
-      const state = store.voteMvp(playerId, match[1], body.candidateId)
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.voteMvp(playerId, match[1], body.candidateId)
       broadcast()
       sendJson(res, 200, { state })
     },
@@ -479,8 +481,8 @@ const routes = [
   [
     'POST',
     /^\/api\/notifications\/read$/,
-    (req, res, match, { playerId }) => {
-      const state = store.markNotificationsRead(playerId)
+    async (req, res, match, { playerId }) => {
+      const state = await store.markNotificationsRead(playerId)
       sendJson(res, 200, { state })
     },
   ],
@@ -549,10 +551,10 @@ const server = http.createServer(async (req, res) => {
         const match = url.pathname.match(pattern)
         if (!match || req.method !== method) continue
         const isPublic = url.pathname === '/api/health' || PUBLIC_AUTH.test(url.pathname)
-        const playerId = isPublic ? null : currentPlayer(req)
+        const playerId = isPublic ? null : await currentPlayer(req)
         if (BODY_METHODS.has(method)) rateLimit(playerId || `ip:${clientAddress(req)}`, url.pathname)
         const body = BODY_METHODS.has(method) ? await readBody(req) : {}
-        return handler(req, res, match, { body, playerId, url })
+        return await handler(req, res, match, { body, playerId, url })
       }
       return sendJson(res, 404, { error: 'API route not found' })
     }
@@ -586,8 +588,8 @@ function shutdown() {
       /* ignore */
     }
   }
-  server.close(() => {
-    store.db.close()
+  server.close(async () => {
+    await store.closeDb?.()
     process.exit(0)
   })
 }

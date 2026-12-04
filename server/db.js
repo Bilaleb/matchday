@@ -1,3 +1,4 @@
+import { createClient } from '@libsql/client'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -5,15 +6,39 @@ import { fileURLToPath } from 'node:url'
 import { defaultChannels } from '../src/data/appData.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const dbPath = process.env.MATCHDAY_DB || join(here, 'data', 'matchday.db')
-mkdirSync(dirname(dbPath), { recursive: true })
 
-export const db = new DatabaseSync(dbPath)
-db.exec('PRAGMA journal_mode = WAL;')
-db.exec('PRAGMA foreign_keys = ON;')
+const tursoUrl = process.env.TURSO_DATABASE_URL || process.env.LIBSQL_URL
+const tursoToken = process.env.TURSO_AUTH_TOKEN || process.env.LIBSQL_AUTH_TOKEN
+const useTurso = Boolean(tursoUrl && tursoToken)
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS players (
+let localDb = null
+if (!useTurso) {
+  const dbPath = process.env.MATCHDAY_DB || join(here, 'data', 'matchday.db')
+  mkdirSync(dirname(dbPath), { recursive: true })
+  localDb = new DatabaseSync(dbPath)
+  localDb.exec('PRAGMA journal_mode = WAL;')
+  localDb.exec('PRAGMA foreign_keys = ON;')
+}
+
+const tursoClient = useTurso ? createClient({ url: tursoUrl, authToken: tursoToken }) : null
+
+export async function query(sql, args = []) {
+  if (useTurso) return tursoClient.execute({ sql, args })
+  const stmt = localDb.prepare(sql)
+  if (/^\s*(SELECT|PRAGMA|WITH)/i.test(sql)) {
+    const rows = args.length ? stmt.all(...args) : stmt.all()
+    return { rows, columns: [], rowsAffected: 0, lastInsertRowid: 0n }
+  }
+  const info = args.length ? stmt.run(...args) : stmt.run()
+  return { rows: [], rowsAffected: info.changes, lastInsertRowid: info.lastInsertRowid }
+}
+export const run = (sql, ...args) => query(sql, args)
+export const get = async (sql, ...args) => (await query(sql, args)).rows[0]
+export const all = async (sql, ...args) => (await query(sql, args)).rows
+
+// Schema (one statement per call; libsql does not accept multi-statement strings).
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS players (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     position TEXT,
@@ -24,9 +49,8 @@ db.exec(`
     neighborhood TEXT,
     since TEXT,
     bio TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS matches (
+  )`,
+  `CREATE TABLE IF NOT EXISTS matches (
     id TEXT PRIMARY KEY,
     city TEXT NOT NULL,
     venue TEXT NOT NULL,
@@ -46,25 +70,22 @@ db.exec(`
     poll_dark INTEGER DEFAULT 0,
     poll_white INTEGER DEFAULT 0,
     created_at TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS squad (
+  )`,
+  `CREATE TABLE IF NOT EXISTS squad (
     match_id TEXT NOT NULL,
     player_id TEXT NOT NULL,
     role TEXT,
     paid INTEGER DEFAULT 0,
     joined_at TEXT,
     PRIMARY KEY (match_id, player_id)
-  );
-
-  CREATE TABLE IF NOT EXISTS poll_votes (
+  )`,
+  `CREATE TABLE IF NOT EXISTS poll_votes (
     match_id TEXT NOT NULL,
     player_id TEXT NOT NULL,
     side TEXT NOT NULL,
     PRIMARY KEY (match_id, player_id)
-  );
-
-  CREATE TABLE IF NOT EXISTS lobby_messages (
+  )`,
+  `CREATE TABLE IF NOT EXISTS lobby_messages (
     id TEXT PRIMARY KEY,
     match_id TEXT NOT NULL,
     author_id TEXT,
@@ -73,51 +94,45 @@ db.exec(`
     text TEXT NOT NULL,
     t TEXT,
     created_at TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS channels (
+  )`,
+  `CREATE TABLE IF NOT EXISTS channels (
     id TEXT PRIMARY KEY,
     slug TEXT,
     name TEXT,
     description TEXT,
     members INTEGER
-  );
-
-  CREATE TABLE IF NOT EXISTS channel_messages (
+  )`,
+  `CREATE TABLE IF NOT EXISTS channel_messages (
     id TEXT PRIMARY KEY,
     channel_id TEXT NOT NULL,
     author_id TEXT,
     text TEXT NOT NULL,
     t TEXT,
     created_at TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS dm_threads (
+  )`,
+  `CREATE TABLE IF NOT EXISTS dm_threads (
     id TEXT PRIMARY KEY,
     a_id TEXT NOT NULL,
     b_id TEXT NOT NULL,
     created_at TEXT,
     UNIQUE (a_id, b_id)
-  );
-
-  CREATE TABLE IF NOT EXISTS dm_messages (
+  )`,
+  `CREATE TABLE IF NOT EXISTS dm_messages (
     id TEXT PRIMARY KEY,
     thread_id TEXT NOT NULL,
     author_id TEXT,
     text TEXT NOT NULL,
     t TEXT,
     created_at TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS unread (
+  )`,
+  `CREATE TABLE IF NOT EXISTS unread (
     player_id TEXT NOT NULL,
     kind TEXT NOT NULL,
     ref_id TEXT NOT NULL,
     count INTEGER DEFAULT 0,
     PRIMARY KEY (player_id, kind, ref_id)
-  );
-
-  CREATE TABLE IF NOT EXISTS history (
+  )`,
+  `CREATE TABLE IF NOT EXISTS history (
     id TEXT PRIMARY KEY,
     owner_id TEXT NOT NULL,
     venue TEXT,
@@ -126,53 +141,49 @@ db.exec(`
     score_for INTEGER,
     score_against INTEGER,
     result TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS history_candidates (
+  )`,
+  `CREATE TABLE IF NOT EXISTS history_candidates (
     history_id TEXT NOT NULL,
     player_id TEXT NOT NULL,
     PRIMARY KEY (history_id, player_id)
-  );
-
-  CREATE TABLE IF NOT EXISTS history_votes (
+  )`,
+  `CREATE TABLE IF NOT EXISTS history_votes (
     history_id TEXT NOT NULL,
     voter_id TEXT NOT NULL,
     candidate_id TEXT NOT NULL,
     PRIMARY KEY (history_id, voter_id)
-  );
-
-  CREATE TABLE IF NOT EXISTS notifications (
+  )`,
+  `CREATE TABLE IF NOT EXISTS notifications (
     id TEXT PRIMARY KEY,
     player_id TEXT NOT NULL,
     title TEXT,
     body TEXT,
     icon TEXT,
     unread INTEGER DEFAULT 1
-  );
-
-  CREATE TABLE IF NOT EXISTS sessions (
+  )`,
+  `CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     player_id TEXT NOT NULL,
     created_at TEXT,
     expires_at TEXT
-  );
-`)
+  )`,
+]
+
+for (const sql of SCHEMA) await query(sql)
 
 // Databases created before accounts existed need the new credential columns.
-const playerColumns = new Set(db.prepare('PRAGMA table_info(players)').all().map((c) => c.name))
+const playerColumns = new Set((await all('PRAGMA table_info(players)')).map((c) => c.name))
 for (const [column, type] of [
   ['username', 'TEXT'],
   ['password_hash', 'TEXT'],
   ['email', 'TEXT'],
   ['google_id', 'TEXT'],
 ]) {
-  if (!playerColumns.has(column)) db.exec(`ALTER TABLE players ADD COLUMN ${column} ${type}`)
+  if (!playerColumns.has(column)) await query(`ALTER TABLE players ADD COLUMN ${column} ${type}`)
 }
-db.exec(
-  'CREATE UNIQUE INDEX IF NOT EXISTS players_username ON players(username) WHERE username IS NOT NULL;',
-)
-db.exec('CREATE INDEX IF NOT EXISTS players_email ON players(email) WHERE email IS NOT NULL;')
-db.exec('CREATE INDEX IF NOT EXISTS sessions_player ON sessions(player_id);')
+await query('CREATE UNIQUE INDEX IF NOT EXISTS players_username ON players(username) WHERE username IS NOT NULL;')
+await query('CREATE INDEX IF NOT EXISTS players_email ON players(email) WHERE email IS NOT NULL;')
+await query('CREATE INDEX IF NOT EXISTS sessions_player ON sessions(player_id);')
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -214,19 +225,20 @@ const group = (rows, key) => {
   return map
 }
 
-function ensureUnread(playerId, kind, refId, delta = 1) {
-  stmt(
+async function ensureUnread(playerId, kind, refId, delta = 1) {
+  await run(
     `INSERT INTO unread (player_id, kind, ref_id, count) VALUES (?, ?, ?, ?)
      ON CONFLICT(player_id, kind, ref_id) DO UPDATE SET count = count + ?`,
-  ).run(playerId, kind, refId, delta, delta)
+    playerId, kind, refId, delta, delta,
+  )
 }
 
-function clearUnread(playerId, kind, refId) {
-  stmt('DELETE FROM unread WHERE player_id = ? AND kind = ? AND ref_id = ?').run(playerId, kind, refId)
+async function clearUnread(playerId, kind, refId) {
+  await run('DELETE FROM unread WHERE player_id = ? AND kind = ? AND ref_id = ?', playerId, kind, refId)
 }
 
-function unreadFor(playerId) {
-  const rows = stmt('SELECT kind, ref_id, count FROM unread WHERE player_id = ?').all(playerId)
+async function unreadFor(playerId) {
+  const rows = await all('SELECT kind, ref_id, count FROM unread WHERE player_id = ?', playerId)
   const map = { lobby: {}, channel: {}, dm: {} }
   for (const row of rows) map[row.kind][row.ref_id] = row.count
   return map
@@ -249,29 +261,28 @@ function mapPlayer(row) {
   }
 }
 
-export function playerExists(playerId) {
-  return Boolean(stmt('SELECT 1 AS ok FROM players WHERE id = ?').get(playerId))
+export async function playerExists(playerId) {
+  return Boolean(await get('SELECT 1 AS ok FROM players WHERE id = ?', playerId))
 }
 
-export function bootstrap(playerId) {
-  const meRow = stmt('SELECT * FROM players WHERE id = ?').get(playerId)
+export async function bootstrap(playerId) {
+  const meRow = await get('SELECT * FROM players WHERE id = ?', playerId)
   if (!meRow) return null
 
-  const players = stmt('SELECT * FROM players').all().map(mapPlayer)
-  const unread = unreadFor(playerId)
+  const players = (await all('SELECT * FROM players')).map(mapPlayer)
+  const unread = await unreadFor(playerId)
 
-  const squadByMatch = group(stmt('SELECT * FROM squad').all(), 'match_id')
+  const squadByMatch = group(await all('SELECT * FROM squad'), 'match_id')
   const lobbyMessages = group(
-    stmt('SELECT * FROM lobby_messages ORDER BY rowid ASC').all(),
+    await all('SELECT * FROM lobby_messages ORDER BY rowid ASC'),
     'match_id',
   )
   const votes = new Map(
-    stmt('SELECT match_id, side FROM poll_votes WHERE player_id = ?')
-      .all(playerId)
+    (await all('SELECT match_id, side FROM poll_votes WHERE player_id = ?', playerId))
       .map((row) => [row.match_id, row.side]),
   )
 
-  const matches = stmt('SELECT * FROM matches ORDER BY kickoff ASC').all().map((row) => ({
+  const matches = (await all('SELECT * FROM matches ORDER BY kickoff ASC')).map((row) => ({
     id: row.id,
     city: row.city,
     venue: row.venue,
@@ -309,10 +320,10 @@ export function bootstrap(playerId) {
   }))
 
   const channelMessages = group(
-    stmt('SELECT * FROM channel_messages ORDER BY rowid ASC').all(),
+    await all('SELECT * FROM channel_messages ORDER BY rowid ASC'),
     'channel_id',
   )
-  const channels = stmt('SELECT * FROM channels ORDER BY rowid ASC').all().map((row) => ({
+  const channels = (await all('SELECT * FROM channels ORDER BY rowid ASC')).map((row) => ({
     id: row.id,
     slug: row.slug,
     name: row.name,
@@ -327,9 +338,8 @@ export function bootstrap(playerId) {
     })),
   }))
 
-  const dmMessages = group(stmt('SELECT * FROM dm_messages ORDER BY rowid ASC').all(), 'thread_id')
-  const dms = stmt('SELECT * FROM dm_threads WHERE a_id = ? OR b_id = ? ORDER BY rowid ASC')
-    .all(playerId, playerId)
+  const dmMessages = group(await all('SELECT * FROM dm_messages ORDER BY rowid ASC'), 'thread_id')
+  const dms = (await all('SELECT * FROM dm_threads WHERE a_id = ? OR b_id = ? ORDER BY rowid ASC', playerId, playerId))
     .map((thread) => ({
       id: thread.id,
       playerId: thread.a_id === playerId ? thread.b_id : thread.a_id,
@@ -343,16 +353,14 @@ export function bootstrap(playerId) {
     }))
 
   const historyCandidates = group(
-    stmt('SELECT * FROM history_candidates').all(),
+    await all('SELECT * FROM history_candidates'),
     'history_id',
   )
   const historyVotes = new Map(
-    stmt('SELECT history_id, candidate_id FROM history_votes WHERE voter_id = ?')
-      .all(playerId)
+    (await all('SELECT history_id, candidate_id FROM history_votes WHERE voter_id = ?', playerId))
       .map((row) => [row.history_id, row.candidate_id]),
   )
-  const history = stmt('SELECT * FROM history WHERE owner_id = ? ORDER BY kickoff DESC')
-    .all(playerId)
+  const history = (await all('SELECT * FROM history WHERE owner_id = ? ORDER BY kickoff DESC', playerId))
     .map((row) => ({
       id: row.id,
       venue: row.venue,
@@ -365,11 +373,10 @@ export function bootstrap(playerId) {
       votedFor: historyVotes.get(row.id) || null,
     }))
 
-  const notifications = stmt(
+  const notifications = (await all(
     'SELECT * FROM notifications WHERE player_id = ? ORDER BY rowid ASC',
-  )
-    .all(playerId)
-    .map((row) => ({
+    playerId,
+  )).map((row) => ({
       id: row.id,
       title: row.title,
       body: row.body,
@@ -394,36 +401,35 @@ export function bootstrap(playerId) {
   }
 }
 
-function addLobbyMessage(matchId, authorId, text, { system = false, quick = false } = {}) {
-  stmt(
+async function addLobbyMessage(matchId, authorId, text, { system = false, quick = false } = {}) {
+  await run(
     `INSERT INTO lobby_messages (id, match_id, author_id, system, quick, text, t, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(uid('msg'), matchId, authorId, system ? 1 : 0, quick ? 1 : 0, text, clock(), nowIso())
+    uid('msg'), matchId, authorId, system ? 1 : 0, quick ? 1 : 0, text, clock(), nowIso(),
+  )
 
   if (!system && authorId) {
-    const squad = stmt('SELECT player_id FROM squad WHERE match_id = ?').all(matchId)
+    const squad = await all('SELECT player_id FROM squad WHERE match_id = ?', matchId)
     for (const entry of squad) {
-      if (entry.player_id !== authorId) ensureUnread(entry.player_id, 'lobby', matchId)
+      if (entry.player_id !== authorId) await ensureUnread(entry.player_id, 'lobby', matchId)
     }
   }
 }
 
-function getMatch(matchId) {
-  const match = stmt('SELECT * FROM matches WHERE id = ?').get(matchId)
+async function getMatch(matchId) {
+  const match = await get('SELECT * FROM matches WHERE id = ?', matchId)
   if (!match) throw new HttpError(404, 'Match not found')
   return match
 }
 
-function requireMember(matchId, playerId) {
-  const member = stmt('SELECT 1 AS ok FROM squad WHERE match_id = ? AND player_id = ?').get(
-    matchId,
-    playerId,
-  )
+async function requireMember(matchId, playerId) {
+  const member = await get('SELECT 1 AS ok FROM squad WHERE match_id = ? AND player_id = ?', matchId,
+    playerId,)
   if (!member) throw new HttpError(403, 'Join this match to use the lobby chat')
 }
 
-export function createMatch(playerId, input) {
-  const me = stmt('SELECT * FROM players WHERE id = ?').get(playerId)
+export async function createMatch(playerId, input) {
+  const me = await get('SELECT * FROM players WHERE id = ?', playerId)
   const venue = String(input.venue || '').trim()
   const neighborhood = String(input.neighborhood || '').trim()
   const kickoff = new Date(input.kickoff)
@@ -440,16 +446,15 @@ export function createMatch(playerId, input) {
   const skills = ['Casual', 'Balanced', 'Competitive']
   const id =
     typeof input.id === 'string' && /^[\w-]{3,64}$/.test(input.id) ? input.id : uid('m')
-  if (stmt('SELECT 1 AS ok FROM matches WHERE id = ?').get(id)) {
+  if (await get('SELECT 1 AS ok FROM matches WHERE id = ?', id)) {
     throw new HttpError(409, 'That match id already exists')
   }
 
-  stmt(
+  await run(
     `INSERT INTO matches
       (id, city, venue, neighborhood, kickoff, duration, format, max_players, price, skill,
        visibility, host_id, surface, coords_x, coords_y, urgent, poll_dark, poll_white, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
     id,
     String(input.city || 'Casablanca'),
     venue,
@@ -468,193 +473,205 @@ export function createMatch(playerId, input) {
     JSON.stringify(Array.isArray(input.urgent) ? input.urgent : []),
     1,
     0,
-    nowIso(),
-  )
+    nowIso(),)
 
-  stmt('INSERT INTO squad (match_id, player_id, role, paid, joined_at) VALUES (?, ?, ?, 0, ?)').run(
-    id,
+  await run('INSERT INTO squad (match_id, player_id, role, paid, joined_at) VALUES (?, ?, ?, 0, ?)', id,
     playerId,
     me.position,
-    nowIso(),
-  )
-  stmt('INSERT OR REPLACE INTO poll_votes (match_id, player_id, side) VALUES (?, ?, ?)').run(
-    id,
+    nowIso(),)
+  await run('INSERT OR REPLACE INTO poll_votes (match_id, player_id, side) VALUES (?, ?, ?)', id,
     playerId,
-    'dark',
-  )
+    'dark',)
   addLobbyMessage(id, null, `Lobby created by ${me.name}`, { system: true })
   return bootstrap(playerId)
 }
 
-export function joinMatch(playerId, matchId, role) {
-  const match = getMatch(matchId)
-  const existing = stmt('SELECT 1 AS ok FROM squad WHERE match_id = ? AND player_id = ?').get(
-    matchId,
-    playerId,
-  )
+export async function joinMatch(playerId, matchId, role) {
+  const match = await getMatch(matchId)
+  const existing = await get('SELECT 1 AS ok FROM squad WHERE match_id = ? AND player_id = ?', matchId,
+    playerId,)
   if (existing) return bootstrap(playerId)
 
-  const { n } = stmt('SELECT COUNT(*) AS n FROM squad WHERE match_id = ?').get(matchId)
+  const { n } = await get('SELECT COUNT(*) AS n FROM squad WHERE match_id = ?', matchId)
   if (n >= match.max_players) throw new HttpError(409, 'This match is already full')
 
-  const me = stmt('SELECT * FROM players WHERE id = ?').get(playerId)
+  const me = await get('SELECT * FROM players WHERE id = ?', playerId)
   const chosenRole = ['GK', 'DEF', 'MID', 'FWD'].includes(role) ? role : me.position
-  stmt('INSERT INTO squad (match_id, player_id, role, paid, joined_at) VALUES (?, ?, ?, 0, ?)').run(
-    matchId,
+  await run('INSERT INTO squad (match_id, player_id, role, paid, joined_at) VALUES (?, ?, ?, 0, ?)', matchId,
     playerId,
     chosenRole,
-    nowIso(),
-  )
-  addLobbyMessage(matchId, null, `${me.name} joined the squad`, { system: true })
-  clearUnread(playerId, 'lobby', matchId)
+    nowIso(),)
+  await addLobbyMessage(matchId, null, `${me.name} joined the squad`, { system: true })
+  await clearUnread(playerId, 'lobby', matchId)
   return bootstrap(playerId)
 }
 
-export function lockSpot(playerId, matchId) {
-  getMatch(matchId)
-  requireMember(matchId, playerId)
-  stmt('UPDATE squad SET paid = 1 WHERE match_id = ? AND player_id = ?').run(matchId, playerId)
+export async function lockSpot(playerId, matchId) {
+  await getMatch(matchId)
+  await requireMember(matchId, playerId)
+  await run('UPDATE squad SET paid = 1 WHERE match_id = ? AND player_id = ?', matchId, playerId)
   return bootstrap(playerId)
 }
 
-export function votePoll(playerId, matchId, side) {
-  const match = getMatch(matchId)
+export async function votePoll(playerId, matchId, side) {
+  const match = await getMatch(matchId)
   if (!['dark', 'white'].includes(side)) throw new HttpError(400, 'Unknown poll option')
 
-  const existing = stmt('SELECT side FROM poll_votes WHERE match_id = ? AND player_id = ?').get(
-    matchId,
-    playerId,
-  )
+  const existing = await get('SELECT side FROM poll_votes WHERE match_id = ? AND player_id = ?', matchId,
+    playerId,)
   let dark = match.poll_dark
   let white = match.poll_white
 
   if (existing?.side === side) {
     if (side === 'dark') dark = Math.max(0, dark - 1)
     else white = Math.max(0, white - 1)
-    stmt('DELETE FROM poll_votes WHERE match_id = ? AND player_id = ?').run(matchId, playerId)
+    await run('DELETE FROM poll_votes WHERE match_id = ? AND player_id = ?', matchId, playerId)
   } else {
     if (existing?.side === 'dark') dark = Math.max(0, dark - 1)
     if (existing?.side === 'white') white = Math.max(0, white - 1)
     if (side === 'dark') dark += 1
     else white += 1
-    stmt(
+    await run(
       'INSERT INTO poll_votes (match_id, player_id, side) VALUES (?, ?, ?) ON CONFLICT(match_id, player_id) DO UPDATE SET side = excluded.side',
-    ).run(matchId, playerId, side)
+      matchId, playerId, side,
+    )
   }
 
-  stmt('UPDATE matches SET poll_dark = ?, poll_white = ? WHERE id = ?').run(dark, white, matchId)
+  await run('UPDATE matches SET poll_dark = ?, poll_white = ? WHERE id = ?', dark, white, matchId)
   return bootstrap(playerId)
 }
 
-export function postLobbyMessage(playerId, matchId, text, quick = false) {
-  getMatch(matchId)
-  requireMember(matchId, playerId)
+export async function postLobbyMessage(playerId, matchId, text, quick = false) {
+  await getMatch(matchId)
+  await requireMember(matchId, playerId)
   const clean = cleanMessage(text)
-  addLobbyMessage(matchId, playerId, clean, { quick })
-  clearUnread(playerId, 'lobby', matchId)
+  await addLobbyMessage(matchId, playerId, clean, { quick })
+  await clearUnread(playerId, 'lobby', matchId)
   return bootstrap(playerId)
 }
 
-export function markLobbyRead(playerId, matchId) {
-  clearUnread(playerId, 'lobby', matchId)
+export async function markLobbyRead(playerId, matchId) {
+  await clearUnread(playerId, 'lobby', matchId)
   return bootstrap(playerId)
 }
 
-export function postChannelMessage(playerId, channelId, text) {
-  const channel = stmt('SELECT * FROM channels WHERE id = ?').get(channelId)
+export async function postChannelMessage(playerId, channelId, text) {
+  const channel = await get('SELECT * FROM channels WHERE id = ?', channelId)
   if (!channel) throw new HttpError(404, 'Channel not found')
   const clean = cleanMessage(text)
 
-  stmt(
+  await run(
     'INSERT INTO channel_messages (id, channel_id, author_id, text, t, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-  ).run(uid('msg'), channelId, playerId, clean, clock(), nowIso())
+    uid('msg'), channelId, playerId, clean, clock(), nowIso(),
+  )
 
-  for (const player of stmt('SELECT id FROM players').all()) {
-    if (player.id !== playerId) ensureUnread(player.id, 'channel', channelId)
+  for (const player of await all('SELECT id FROM players')) {
+    if (player.id !== playerId) await ensureUnread(player.id, 'channel', channelId)
   }
-  clearUnread(playerId, 'channel', channelId)
+  await clearUnread(playerId, 'channel', channelId)
   return bootstrap(playerId)
 }
 
-export function markChannelRead(playerId, channelId) {
-  clearUnread(playerId, 'channel', channelId)
+export async function markChannelRead(playerId, channelId) {
+  await clearUnread(playerId, 'channel', channelId)
   return bootstrap(playerId)
 }
 
-function findThread(playerId, peerId) {
+async function findThread(playerId, peerId) {
   const [a, b] = [playerId, peerId].sort()
-  return stmt('SELECT * FROM dm_threads WHERE a_id = ? AND b_id = ?').get(a, b)
+  return await get('SELECT * FROM dm_threads WHERE a_id = ? AND b_id = ?', a, b)
 }
 
-export function ensureDm(playerId, peerId) {
+export async function ensureDm(playerId, peerId) {
   if (playerId === peerId) throw new HttpError(400, 'You cannot message yourself')
   if (!playerExists(peerId)) throw new HttpError(404, 'Player not found')
-  if (!findThread(playerId, peerId)) {
+  if (!(await findThread(playerId, peerId))) {
     const [a, b] = [playerId, peerId].sort()
-    stmt('INSERT INTO dm_threads (id, a_id, b_id, created_at) VALUES (?, ?, ?, ?)').run(
-      `dm-${peerId}`,
+    await run('INSERT INTO dm_threads (id, a_id, b_id, created_at) VALUES (?, ?, ?, ?)', `dm-${peerId}`,
       a,
       b,
-      nowIso(),
-    )
+      nowIso(),)
   }
   return bootstrap(playerId)
 }
 
-export function postDmMessage(playerId, peerId, text) {
+export async function postDmMessage(playerId, peerId, text) {
   if (playerId === peerId) throw new HttpError(400, 'You cannot message yourself')
   const clean = cleanMessage(text)
   ensureDm(playerId, peerId)
   const thread = findThread(playerId, peerId)
 
-  stmt(
+  await run(
     'INSERT INTO dm_messages (id, thread_id, author_id, text, t, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-  ).run(uid('msg'), thread.id, playerId, clean, clock(), nowIso())
+    uid('msg'), thread.id, playerId, clean, clock(), nowIso(),
+  )
 
-  ensureUnread(peerId, 'dm', thread.id)
-  clearUnread(playerId, 'dm', thread.id)
+  await ensureUnread(peerId, 'dm', thread.id)
+  await clearUnread(playerId, 'dm', thread.id)
   return bootstrap(playerId)
 }
 
-export function markDmRead(playerId, peerId) {
-  const thread = findThread(playerId, peerId)
-  if (thread) clearUnread(playerId, 'dm', thread.id)
+export async function markDmRead(playerId, peerId) {
+  const thread = await findThread(playerId, peerId)
+  if (thread) await clearUnread(playerId, 'dm', thread.id)
   return bootstrap(playerId)
 }
 
-export function voteMvp(playerId, historyId, candidateId) {
-  const entry = stmt('SELECT * FROM history WHERE id = ? AND owner_id = ?').get(historyId, playerId)
+export async function voteMvp(playerId, historyId, candidateId) {
+  const entry = await get('SELECT * FROM history WHERE id = ? AND owner_id = ?', historyId, playerId)
   if (!entry) throw new HttpError(404, 'Match history entry not found')
-  const candidate = stmt(
+  const candidate = await get(
     'SELECT 1 AS ok FROM history_candidates WHERE history_id = ? AND player_id = ?',
-  ).get(historyId, candidateId)
+    historyId, candidateId,
+  )
   if (!candidate) throw new HttpError(400, 'That player is not a candidate')
-  stmt(
+  await run(
     'INSERT INTO history_votes (history_id, voter_id, candidate_id) VALUES (?, ?, ?) ON CONFLICT(history_id, voter_id) DO UPDATE SET candidate_id = excluded.candidate_id',
-  ).run(historyId, playerId, candidateId)
+    historyId, playerId, candidateId,
+  )
   return bootstrap(playerId)
 }
 
-export function markNotificationsRead(playerId) {
-  stmt('UPDATE notifications SET unread = 0 WHERE player_id = ?').run(playerId)
+export async function markNotificationsRead(playerId) {
+  await run('UPDATE notifications SET unread = 0 WHERE player_id = ?', playerId)
   return bootstrap(playerId)
 }
 
-export function countMatches(playerId) {
-  return stmt('SELECT COUNT(*) AS n FROM matches WHERE host_id = ?').get(playerId).n
+export async function countMatches(playerId) {
+  return await get('SELECT COUNT(*) AS n FROM matches WHERE host_id = ?', playerId).n
 }
 
 
 // Channels are app-level, not demo content: every deployment starts with the
 // three locker-room rooms and no matches, players or messages.
-export function ensureChannels() {
-  const insert = stmt(
-    'INSERT OR IGNORE INTO channels (id, slug, name, description, members) VALUES (?, ?, ?, ?, ?)',
-  )
+export async function ensureChannels() {
   for (const channel of defaultChannels) {
-    insert.run(channel.id, channel.slug, channel.name, channel.description, channel.members)
+    await run(
+      'INSERT OR IGNORE INTO channels (id, slug, name, description, members) VALUES (?, ?, ?, ?, ?)',
+      channel.id,
+      channel.slug,
+      channel.name,
+      channel.description,
+      channel.members,
+    )
   }
 }
 
-ensureChannels()
-console.log('[matchday] database ready at', dbPath)
+await ensureChannels()
+console.log('[matchday] database ready', useTurso ? tursoUrl : (process.env.MATCHDAY_DB || 'local'))
+
+export async function closeDb() {
+  if (useTurso && tursoClient) {
+    try {
+      tursoClient.close()
+    } catch {
+      /* ignore */
+    }
+  } else if (localDb) {
+    try {
+      localDb.close()
+    } catch {
+      /* ignore */
+    }
+  }
+}

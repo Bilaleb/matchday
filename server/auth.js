@@ -1,7 +1,5 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
-import { db, HttpError, playerExists } from './db.js'
-
-const stmt = (sql) => db.prepare(sql)
+import { HttpError, playerExists, run, get } from './db.js'
 
 export const SESSION_COOKIE = 'matchday_session'
 const SESSION_DAYS = 30
@@ -29,33 +27,29 @@ export function googleEnabled() {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET)
 }
 
-export function createSession(playerId) {
+export async function createSession(playerId) {
   const token = randomBytes(32).toString('hex')
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400000).toISOString()
-  stmt('INSERT INTO sessions (token_hash, player_id, created_at, expires_at) VALUES (?, ?, ?, ?)').run(
-    hashToken(token),
+  await run('INSERT INTO sessions (token_hash, player_id, created_at, expires_at) VALUES (?, ?, ?, ?)', hashToken(token),
     playerId,
     nowIso(),
-    expiresAt,
-  )
+    expiresAt,)
   return { token, playerId, expiresAt }
 }
 
-export function sessionPlayer(token) {
+export async function sessionPlayer(token) {
   if (!token) return null
-  const row = stmt('SELECT player_id, expires_at FROM sessions WHERE token_hash = ?').get(
-    hashToken(token),
-  )
+  const row = await get('SELECT player_id, expires_at FROM sessions WHERE token_hash = ?', hashToken(token),)
   if (!row) return null
   if (new Date(row.expires_at).getTime() < Date.now()) {
-    stmt('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token))
+    await run('DELETE FROM sessions WHERE token_hash = ?', hashToken(token))
     return null
   }
   return playerExists(row.player_id) ? row.player_id : null
 }
 
-export function destroySession(token) {
-  if (token) stmt('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token))
+export async function destroySession(token) {
+  if (token) await run('DELETE FROM sessions WHERE token_hash = ?', hashToken(token))
 }
 
 function cleanUsername(value) {
@@ -76,13 +70,12 @@ function cleanPassword(value) {
   return password
 }
 
-function insertPlayer({ id, name, username, passwordHash, email, googleId }) {
-  stmt(
+async function insertPlayer({ id, name, username, passwordHash, email, googleId }) {
+  await run(
     `INSERT INTO players
       (id, name, position, foot, matches_played, mvps, reliability, neighborhood, since, bio,
        username, password_hash, email, google_id)
      VALUES (?, ?, 'MID', 'Right', 0, 0, 100, 'Casablanca', ?, 'New to Matchday', ?, ?, ?, ?)`,
-  ).run(
     id,
     name,
     String(new Date().getFullYear()),
@@ -93,68 +86,66 @@ function insertPlayer({ id, name, username, passwordHash, email, googleId }) {
   )
 }
 
-function uniquePlayerId(base) {
+async function uniquePlayerId(base) {
   let candidate = base
-  while (playerExists(candidate)) {
+  while (await playerExists(candidate)) {
     candidate = `${base}-${randomBytes(2).toString('hex')}`
   }
   return candidate
 }
 
-export function signup({ username, password, name, position } = {}) {
+export async function signup({ username, password, name, position } = {}) {
   const handle = cleanUsername(username)
   const secret = cleanPassword(password)
-  if (stmt('SELECT 1 AS ok FROM players WHERE username = ?').get(handle)) {
+  if (await get('SELECT 1 AS ok FROM players WHERE username = ?', handle)) {
     throw new HttpError(409, 'That username is already taken')
   }
   const display = String(name || '').trim() || handle
   if (!display) throw new HttpError(400, 'Add a display name')
   if (display.length > 40) throw new HttpError(400, 'Display name must be 40 characters or fewer')
 
-  const id = uniquePlayerId(`p-${handle}`)
-  insertPlayer({ id, name: display, username: handle, passwordHash: hashPassword(secret) })
+  const id = await uniquePlayerId(`p-${handle}`)
+  await insertPlayer({ id, name: display, username: handle, passwordHash: hashPassword(secret) })
   if (POSITIONS.includes(position)) {
-    stmt('UPDATE players SET position = ? WHERE id = ?').run(position, id)
+    await run('UPDATE players SET position = ? WHERE id = ?', position, id)
   }
   return createSession(id)
 }
 
-export function login({ username, password } = {}) {
+export async function login({ username, password } = {}) {
   const handle = String(username || '').trim().toLowerCase()
   const row =
-    stmt('SELECT * FROM players WHERE username = ? OR email = ?').get(handle, handle) || null
+    await get('SELECT * FROM players WHERE username = ? OR email = ?', handle, handle) || null
   if (!row || !row.password_hash || !verifyPassword(password, row.password_hash)) {
     throw new HttpError(401, 'Wrong username or password')
   }
   return createSession(row.id)
 }
 
-export function loginWithGoogle({ googleId, email, name } = {}) {
+export async function loginWithGoogle({ googleId, email, name } = {}) {
   if (!googleId) throw new HttpError(400, 'Google did not return an account id')
   const mail = email ? String(email).trim().toLowerCase() : null
   let row =
-    stmt('SELECT * FROM players WHERE google_id = ?').get(String(googleId)) ||
-    (mail ? stmt('SELECT * FROM players WHERE email = ?').get(mail) : null)
+    await get('SELECT * FROM players WHERE google_id = ?', String(googleId)) ||
+    (mail ? await get('SELECT * FROM players WHERE email = ?', mail) : null)
 
   if (row) {
-    stmt('UPDATE players SET google_id = ?, email = COALESCE(email, ?) WHERE id = ?').run(
-      String(googleId),
+    await run('UPDATE players SET google_id = ?, email = COALESCE(email, ?) WHERE id = ?', String(googleId),
       mail,
-      row.id,
-    )
+      row.id,)
     return createSession(row.id)
   }
 
   const handle = (mail ? mail.split('@')[0] : 'player').toLowerCase().replace(/[^a-z0-9_]/g, '')
   const base = `p-${handle.slice(0, 16) || 'player'}`
-  const id = uniquePlayerId(base)
+  const id = await uniquePlayerId(base)
   const display = String(name || handle || 'Matchday player').trim().slice(0, 40)
-  insertPlayer({ id, name: display || 'Matchday player', email: mail, googleId: String(googleId) })
+  await insertPlayer({ id, name: display || 'Matchday player', email: mail, googleId: String(googleId) })
   return createSession(id)
 }
 
-export function changePassword(playerId, { currentPassword, newPassword } = {}, keepToken) {
-  const row = stmt('SELECT * FROM players WHERE id = ?').get(playerId)
+export async function changePassword(playerId, { currentPassword, newPassword } = {}, keepToken) {
+  const row = await get('SELECT * FROM players WHERE id = ?', playerId)
   if (!row) throw new HttpError(404, 'Player not found')
 
   // Accounts created through Google have no password yet, so they may set one
@@ -163,22 +154,20 @@ export function changePassword(playerId, { currentPassword, newPassword } = {}, 
     throw new HttpError(403, 'Current password is incorrect')
   }
 
-  stmt('UPDATE players SET password_hash = ? WHERE id = ?').run(
-    hashPassword(cleanPassword(newPassword)),
-    playerId,
-  )
+  await run('UPDATE players SET password_hash = ? WHERE id = ?', hashPassword(cleanPassword(newPassword)),
+    playerId)
 
   // Sign out every other device, keeping the session that made the change.
   const keep = keepToken ? hashToken(keepToken) : null
   if (keep) {
-    stmt('DELETE FROM sessions WHERE player_id = ? AND token_hash != ?').run(playerId, keep)
+    await run('DELETE FROM sessions WHERE player_id = ? AND token_hash != ?', playerId, keep)
   } else {
-    stmt('DELETE FROM sessions WHERE player_id = ?').run(playerId)
+    await run('DELETE FROM sessions WHERE player_id = ?', playerId)
   }
 }
 
-export function updateProfile(playerId, input = {}) {
-  const row = stmt('SELECT * FROM players WHERE id = ?').get(playerId)
+export async function updateProfile(playerId, input = {}) {
+  const row = await get('SELECT * FROM players WHERE id = ?', playerId)
   if (!row) throw new HttpError(404, 'Player not found')
 
   const name = String(input.name ?? row.name ?? '').trim()
@@ -196,7 +185,8 @@ export function updateProfile(playerId, input = {}) {
   const position = POSITIONS.includes(input.position) ? input.position : row.position
   const foot = FEET.includes(input.foot) ? input.foot : row.foot
 
-  stmt(
+  await run(
     'UPDATE players SET name = ?, position = ?, foot = ?, neighborhood = ?, bio = ? WHERE id = ?',
-  ).run(name, position, foot, neighborhood, bio, playerId)
+    name, position, foot, neighborhood, bio, playerId,
+  )
 }

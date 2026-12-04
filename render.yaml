@@ -21,7 +21,12 @@ services:
     # Confirm the real URL on the service page; if the name is taken Render
     # appends a suffix.
     envVars:
-      # SQLite lives on the disk mounted below.
+      # Remote Turso (libSQL) database. Set TURSO_AUTH_TOKEN in the dashboard.
+      - key: TURSO_DATABASE_URL
+        value: libsql://matchday-bilaleb.aws-eu-central-1.turso.io
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      # Fallback: if the Turso vars are unset, SQLite lives on the disk below.
       - key: MATCHDAY_DB
         value: /data/matchday.db
       # Public URL of the Vercel site. Google sends the browser back to this
