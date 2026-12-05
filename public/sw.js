@@ -1,4 +1,4 @@
-/* Matchday service worker — offline app shell */
+/* Matchday service worker — offline app shell + push notifications */
 const CACHE = 'matchday-shell-v1'
 const SHELL = [
   '/',
@@ -67,4 +67,23 @@ self.addEventListener('fetch', (event) => {
       return cached || network
     }),
   )
+})
+
+self.addEventListener('push', (event) => {
+  let data = {}
+  try { data = event.data ? event.data.json() : {} } catch { data = { body: event.data ? event.data.text() : '' } }
+  const title = data.title || 'Matchday'
+  const options = {
+    body: data.body || 'New update',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    data: { url: data.url || '/' },
+  }
+  event.waitUntil(self.registration.showNotification(title, options))
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = (event.notification.data && event.notification.data.url) || '/'
+  event.waitUntil(clients.openWindow(url))
 })

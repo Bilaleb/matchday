@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   CloudOff,
   Plus,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
 import { Wordmark } from '../components/Logo'
@@ -40,6 +41,10 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
   const [view, setView] = useState('feed')
   const [cityOpen, setCityOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [neighborhoodQuery, setNeighborhoodQuery] = useState('')
+  const [maxPrice, setMaxPrice] = useState('')
+  const [timeOfDay, setTimeOfDay] = useState('any')
 
   const unreadNotifications = app.notifications.filter((n) => n.unread).length
 
@@ -58,9 +63,16 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
       if (day === 'Today' && dayLabel(match.kickoff) !== 'Today') return false
       if (day === 'Tomorrow' && !isTomorrow(match.kickoff)) return false
       if (day === 'Weekend' && !isWeekend(match.kickoff)) return false
+      if (neighborhoodQuery && !String(match.neighborhood || '').toLowerCase().includes(neighborhoodQuery.toLowerCase())) return false
+      if (maxPrice && match.price > Number(maxPrice)) return false
+      if (timeOfDay !== 'any') {
+        const hour = new Date(match.kickoff).getHours()
+        const bucket = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : hour < 21 ? 'evening' : 'night'
+        if (bucket !== timeOfDay) return false
+      }
       return true
     })
-  }, [cityMatches, format, day, skill])
+  }, [cityMatches, format, day, skill, neighborhoodQuery, maxPrice, timeOfDay])
 
   const joinedIds = app.matches
     .filter((m) => m.squad.some((s) => s.playerId === app.me.id))
@@ -78,7 +90,7 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
   )
   const hostingCount = myMatches.filter((m) => m.hostId === app.me.id).length
   const openSpots = matches.reduce((sum, m) => sum + Math.max(0, m.maxPlayers - m.squad.length), 0)
-  const filterCount = [format !== 'All', day !== 'All', skill !== 'All'].filter(Boolean).length
+  const filterCount = [format !== 'All', day !== 'All', skill !== 'All', neighborhoodQuery, maxPrice, timeOfDay !== 'any'].filter(Boolean).length
 
   const clearFilters = () => {
     setFormat('All')
@@ -146,13 +158,22 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
             Find your next game
           </h1>
         </div>
-        <button
-          onClick={() => setView(view === 'feed' ? 'map' : 'feed')}
-          className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-emerald-300"
-          aria-label="Toggle map"
-        >
-          {view === 'feed' ? <Map size={17} /> : <LayoutGrid size={17} />}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setFiltersOpen(true)}
+            className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-emerald-300"
+            aria-label="Open filters"
+          >
+            <SlidersHorizontal size={17} />
+          </button>
+          <button
+            onClick={() => setView(view === 'feed' ? 'map' : 'feed')}
+            className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-emerald-300"
+            aria-label="Toggle map"
+          >
+            {view === 'feed' ? <Map size={17} /> : <LayoutGrid size={17} />}
+          </button>
+        </div>
       </div>
 
       {myMatches.length > 0 && (
@@ -276,6 +297,10 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
               joined={joinedIds.includes(match.id)}
               onOpen={onOpenMatch}
               onJoin={handleJoin}
+              onJoinWaitlist={(id) => {
+                app.joinWaitlist(id)
+                app.showToast('Added to the waitlist')
+              }}
             />
           ))}
           <button
@@ -317,6 +342,67 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
           }
         />
       )}
+
+      <Modal open={filtersOpen} onClose={() => setFiltersOpen(false)} title="More filters">
+        <div className="space-y-3">
+          <label className="block">
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+              Neighborhood
+            </span>
+            <input
+              value={neighborhoodQuery}
+              onChange={(event) => setNeighborhoodQuery(event.target.value)}
+              placeholder="e.g. Maârif"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-[12.5px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+              Max price per player (MAD)
+            </span>
+            <input
+              type="number"
+              min="0"
+              value={maxPrice}
+              onChange={(event) => setMaxPrice(event.target.value)}
+              placeholder="Any"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-[12.5px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
+            />
+          </label>
+          <div>
+            <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+              Time of day
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { value: 'any', label: 'Any' },
+                { value: 'morning', label: 'Morning' },
+                { value: 'afternoon', label: 'Afternoon' },
+                { value: 'evening', label: 'Evening' },
+                { value: 'night', label: 'Night' },
+              ].map((option) => (
+                <Pill
+                  key={option.value}
+                  active={timeOfDay === option.value}
+                  onClick={() => setTimeOfDay(option.value)}
+                >
+                  {option.label}
+                </Pill>
+              ))}
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              setNeighborhoodQuery('')
+              setMaxPrice('')
+              setTimeOfDay('any')
+            }}
+            className="w-full rounded-xl border border-white/10 bg-white/[0.03] py-2 text-[11px] font-semibold text-white/60"
+          >
+            Reset extra filters
+          </button>
+        </div>
+      </Modal>
 
       <Modal open={cityOpen} onClose={() => setCityOpen(false)} title="Choose your city">
         <p className="-mt-2 mb-3 text-[11px] text-white/45">

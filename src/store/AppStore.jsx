@@ -439,6 +439,18 @@ export function AppProvider({ children }) {
     const unsubscribe = subscribeToUpdates(() => {
       if (!queueRef.current.length) refresh()
     })
+    // Live push: the server broadcasts an event after every successful mutation.
+    let eventSource = null
+    if (auth.status === 'signedIn') {
+      try {
+        eventSource = new EventSource('/api/events', { withCredentials: true })
+        eventSource.addEventListener('update', () => {
+          if (!queueRef.current.length && navigator.onLine) refresh()
+        })
+      } catch {
+        eventSource = null
+      }
+    }
     const poll = setInterval(() => {
       if (navigator.onLine && !queueRef.current.length) refresh()
     }, 15000)
@@ -450,6 +462,7 @@ export function AppProvider({ children }) {
     return () => {
       unsubscribe()
       clearInterval(poll)
+      eventSource?.close()
       window.removeEventListener('online', onOnline)
       window.removeEventListener('offline', onOffline)
     }
@@ -641,6 +654,14 @@ export function AppProvider({ children }) {
       },
       markNotificationsRead: () =>
         send('/notifications/read', {}, { type: 'MARK_NOTIFICATIONS_READ' }),
+      reportPlayer: (playerId, reason) =>
+        send(`/players/${encodeURIComponent(playerId)}/report`, { reason }),
+      joinWaitlist: (matchId) => send(`/matches/${encodeURIComponent(matchId)}/waitlist`, {}),
+      leaveMatch: (matchId) => send(`/matches/${encodeURIComponent(matchId)}/leave`, {}),
+      markNoShow: (matchId, playerId) =>
+        send(`/matches/${encodeURIComponent(matchId)}/no-show`, { playerId }),
+      submitFeedback: (matchId, toPlayerId, rating, comment) =>
+        send(`/matches/${encodeURIComponent(matchId)}/feedback`, { toPlayerId, rating, comment }),
       voteMvp: (historyId, playerId) =>
         send(`/history/${encodeURIComponent(historyId)}/vote`, { candidateId: playerId }, {
           type: 'VOTE_MVP',

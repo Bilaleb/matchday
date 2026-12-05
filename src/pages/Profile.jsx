@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   Award,
   BadgeCheck,
+  Bell,
   ChevronRight,
   Footprints,
   Heart,
@@ -16,6 +17,8 @@ import {
   Trophy,
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
+import { api } from '../lib/api'
+import { useLanguage } from '../lib/i18n'
 import { Avatar, Badge, Modal, Pill, SectionTitle } from '../components/ui'
 import { Emblem } from '../components/Logo'
 import { openAddToHomeScreen } from '../components/InstallPrompt'
@@ -101,6 +104,7 @@ function MvpVote({ entry }) {
 
 export function Profile() {
   const app = useApp()
+  const { language, setLanguage, t, languages } = useLanguage()
   const me = app.me
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -123,6 +127,33 @@ export function Profile() {
   })
   const mvpTotal = me.mvps + app.history.filter((h) => h.votedFor === me.id).length
   const reliability = Math.min(99, me.reliability)
+
+  const enablePush = async () => {
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        throw new Error('Push notifications are not supported here')
+      }
+      const registration = await navigator.serviceWorker.register('/sw.js')
+      const { publicKey } = await api.pushPublicKey()
+      const subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      })
+      await api.pushSubscribe(subscription.toJSON())
+      app.showToast('Notifications enabled')
+    } catch (failure) {
+      app.showToast(failure?.message || 'Could not enable notifications')
+    }
+  }
+
+  function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
+    const rawData = window.atob(base64)
+    const outputArray = new Uint8Array(rawData.length)
+    for (let i = 0; i < rawData.length; i += 1) outputArray[i] = rawData.charCodeAt(i)
+    return outputArray
+  }
 
   const openEditor = () => {
     setForm({
@@ -450,6 +481,39 @@ export function Profile() {
             </span>
             <ChevronRight size={14} className="text-white/25" />
           </button>
+          <button
+            onClick={enablePush}
+            className="flex w-full items-center gap-3 p-3.5 text-left transition hover:bg-white/[0.03]"
+          >
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06] text-white/60">
+              <Bell size={14} />
+            </span>
+            <span className="flex-1">
+              <span className="block text-[12px] font-semibold text-white">Enable notifications</span>
+              <span className="block text-[10px] text-white/40">Get push alerts for new lobby messages</span>
+            </span>
+            <ChevronRight size={14} className="text-white/25" />
+          </button>
+          <div className="flex items-center gap-3 p-3.5">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06] text-white/60">
+              <span className="text-[11px] font-bold">Aa</span>
+            </span>
+            <span className="flex-1">
+              <span className="block text-[12px] font-semibold text-white">{t('language')}</span>
+              <span className="block text-[10px] text-white/40">Choose the app language</span>
+            </span>
+            <select
+              value={language}
+              onChange={(event) => setLanguage(event.target.value)}
+              className="rounded-lg border border-white/10 bg-white/[0.05] px-2 py-1 text-[11px] text-white"
+            >
+              {languages.map((code) => (
+                <option key={code} value={code}>
+                  {code.toUpperCase()}
+                </option>
+              ))}
+            </select>
+          </div>
           <button
             onClick={() => app.logout()}
             className="flex w-full items-center gap-3 p-3.5 text-left transition hover:bg-white/[0.03]"

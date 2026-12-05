@@ -1,4 +1,4 @@
-import { ArrowLeft, Hash, ChevronRight, MessageCircle, Radio, Send, Users } from 'lucide-react'
+import { ArrowLeft, Flag, Hash, ChevronRight, MessageCircle, Radio, Send, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../store/AppStore'
 import { Avatar, Badge, EmptyState } from '../components/ui'
@@ -255,6 +255,15 @@ export function ChatRoom({ kind, id, onBack }) {
                 {player?.position} · {player?.reliability}% reliability
               </p>
             </div>
+            <button
+              onClick={() => {
+                if (window.confirm('Report this player to moderators?')) app.reportPlayer(player.id, 'Reported from chat')
+              }}
+              className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 bg-white/[0.05] text-white/50"
+              aria-label="Report player"
+            >
+              <Flag size={13} />
+            </button>
             <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[8.5px] font-bold uppercase tracking-wider text-emerald-300">
               Online
             </span>

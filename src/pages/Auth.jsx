@@ -256,7 +256,7 @@ export function AuthScreen() {
                 <input
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Display name (e.g. Youssef Amrani)"
+                  placeholder="Display name (e.g. Jawad El Yamiq)"
                   maxLength={40}
                   className={inputClass}
                   autoComplete="name"

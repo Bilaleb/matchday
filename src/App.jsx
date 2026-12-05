@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Compass, Loader2, MessageCircle, PlusSquare, User } from 'lucide-react'
 import { AppProvider, useApp } from './store/AppStore'
+import { LanguageProvider, useLanguage } from './lib/i18n'
 import { AuthScreen } from './pages/Auth'
 import { Wordmark } from './components/Logo'
 import { Explore } from './pages/Explore'
@@ -21,6 +22,7 @@ const TABS = [
 
 function Shell() {
   const app = useApp()
+  const { t } = useLanguage()
   const [tab, setTab] = useState('explore')
   const [overlay, setOverlay] = useState(null)
   const [city, setCity] = useState(() => localStorage.getItem('matchday.city') || 'Casablanca')
@@ -131,7 +133,7 @@ function Shell() {
                       className={`relative flex flex-1 flex-col items-center gap-1 rounded-xl py-2 transition ${
                         active ? 'text-emerald-300' : 'text-white/40'
                       }`}
-                      aria-label={item.label}
+                      aria-label={t(item.id)}
                       aria-current={active ? 'page' : undefined}
                     >
                       <span
@@ -146,7 +148,7 @@ function Shell() {
                           </span>
                         )}
                       </span>
-                      <span className="text-[9.5px] font-semibold tracking-wide">{item.label}</span>
+                      <span className="text-[9.5px] font-semibold tracking-wide">{t(item.id)}</span>
                       {active && <span className="absolute -bottom-1 h-1 w-6 rounded-full bg-emerald-400" />}
                     </button>
                   )
@@ -189,8 +191,10 @@ function Gate() {
 
 export default function App() {
   return (
-    <AppProvider>
-      <Gate />
-    </AppProvider>
+    <LanguageProvider>
+      <AppProvider>
+        <Gate />
+      </AppProvider>
+    </LanguageProvider>
   )
 }

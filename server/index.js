@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname, extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as store from './db.js'
+import * as push from './push.js'
 import * as auth from './auth.js'
 
 try {
@@ -302,6 +303,19 @@ async function finishGoogleSignIn(req, res, url) {
   }
 }
 
+/* ---------- live updates ---------- */
+const eventClients = new Set()
+
+function broadcastUpdate() {
+  for (const client of [...eventClients]) {
+    try {
+      client.write('event: update\ndata: 1\n\n')
+    } catch {
+      eventClients.delete(client)
+    }
+  }
+}
+
 /* ---------- routes ---------- */
 const routes = [
   [
@@ -535,6 +549,94 @@ const routes = [
       sendJson(res, 200, { state })
     },
   ],
+  [
+    'POST',
+    /^\/api\/matches\/([\w-]+)\/waitlist$/,
+    async (req, res, match, { playerId }) => {
+      const state = await store.joinWaitlist(playerId, match[1])
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/matches\/([\w-]+)\/leave$/,
+    async (req, res, match, { playerId }) => {
+      const state = await store.leaveMatch(playerId, match[1])
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/matches\/([\w-]+)\/no-show$/,
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.markNoShow(playerId, match[1], body?.playerId)
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/players\/([\w-]+)\/report$/,
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.reportPlayer(playerId, match[1], body?.reason)
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/matches\/([\w-]+)\/feedback$/,
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.submitFeedback(playerId, match[1], body?.toPlayerId, body?.rating, body?.comment)
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'GET',
+    /^\/api\/push\/public-key$/,
+    async (req, res) => {
+      sendJson(res, 200, { publicKey: push.publicKey() })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/push\/subscribe$/,
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.savePushSubscription(playerId, body?.subscription)
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/push\/unsubscribe$/,
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.removePushSubscription(playerId, body?.endpoint)
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'GET',
+    /^\/api\/events$/,
+    async (req, res) => {
+      res.writeHead(200, {
+        'content-type': 'text/event-stream; charset=utf-8',
+        'cache-control': 'no-cache, no-transform',
+        connection: 'keep-alive',
+      })
+      res.write('retry: 5000\n\n')
+      eventClients.add(res)
+      const heartbeat = setInterval(() => {
+        try {
+          res.write(': ping\n\n')
+        } catch {
+          clearInterval(heartbeat)
+          eventClients.delete(res)
+        }
+      }, 25000)
+      req.on('close', () => {
+        clearInterval(heartbeat)
+        eventClients.delete(res)
+      })
+    },
+  ],
 ]
 
 const BODY_METHODS = new Set(['POST', 'PATCH'])
@@ -579,6 +681,9 @@ async function tryStatic(req, res, pathname) {
   }
 }
 
+push.initPush()
+globalThis.matchdayNotifyPlayers = push.notifyPlayers
+
 async function handleRequest(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`)
 
@@ -600,7 +705,9 @@ async function handleRequest(req, res) {
         const playerId = isPublic ? null : await currentPlayer(req)
         if (BODY_METHODS.has(method)) rateLimit(playerId || `ip:${clientAddress(req)}`, url.pathname)
         const body = BODY_METHODS.has(method) ? await readBody(req) : {}
-        return await handler(req, res, match, { body, playerId, url })
+        const result = await handler(req, res, match, { body, playerId, url })
+        if (BODY_METHODS.has(method) && url.pathname !== '/api/events') broadcastUpdate()
+        return result
       }
       return sendJson(res, 404, { error: 'API route not found' })
     }

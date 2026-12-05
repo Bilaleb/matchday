@@ -70,6 +70,8 @@ export function CreateMatch({ city, onPublished }) {
   const [mapOpen, setMapOpen] = useState(false)
   const [pinning, setPinning] = useState(false)
   const [error, setError] = useState('')
+  const [hasTemplate, setHasTemplate] = useState(() => Boolean(localStorage.getItem('matchday.matchTemplate')))
+  const [repeatWeekly, setRepeatWeekly] = useState(false)
 
   const chooseLocation = async (point) => {
     setLocation(point)
@@ -79,6 +81,35 @@ export function CreateMatch({ city, onPublished }) {
       const place = await reverseGeocode(point.lat, point.lng)
       if (place?.neighborhood) setNeighborhood(place.neighborhood)
       setPinning(false)
+    }
+  }
+
+  const saveTemplate = () => {
+    localStorage.setItem(
+      'matchday.matchTemplate',
+      JSON.stringify({ venue, neighborhood, duration, format, maxPlayers, fieldPrice, price, perPlayerManual, skill, visibility, location }),
+    )
+    setHasTemplate(true)
+    app.showToast('Match template saved')
+  }
+
+  const applyTemplate = () => {
+    try {
+      const template = JSON.parse(localStorage.getItem('matchday.matchTemplate') || '{}')
+      if (template.venue !== undefined) setVenue(template.venue || '')
+      if (template.neighborhood !== undefined) setNeighborhood(template.neighborhood || '')
+      if (template.duration !== undefined) setDuration(template.duration)
+      if (template.format !== undefined) setFormat(template.format)
+      if (template.maxPlayers !== undefined) setMaxPlayers(template.maxPlayers)
+      if (template.fieldPrice !== undefined) setFieldPrice(template.fieldPrice)
+      if (template.price !== undefined) setPrice(template.price)
+      if (template.perPlayerManual !== undefined) setPerPlayerManual(Boolean(template.perPlayerManual))
+      if (template.skill !== undefined) setSkill(template.skill)
+      if (template.visibility !== undefined) setVisibility(template.visibility)
+      if (template.location) setLocation(template.location)
+      app.showToast('Template applied')
+    } catch {
+      app.showToast('Could not read the saved template')
     }
   }
 
@@ -122,40 +153,48 @@ export function CreateMatch({ city, onPublished }) {
       return
     }
     setError('')
-    const matchId = uid('m')
-    app.createMatch({
-      id: matchId,
-      city,
-      venue: venue.trim(),
-      neighborhood: neighborhood.trim(),
-      kickoff: kickoff.toISOString(),
-      duration,
-      format,
-      maxPlayers,
-      price,
-      fieldPrice,
-      skill,
-      visibility,
-      hostId: app.me.id,
-      surface: 'Artificial turf',
-      lat: location.lat,
-      lng: location.lng,
-      urgent: maxPlayers - 1 <= 5 ? ['Need more players'] : [],
-      squad: [{ playerId: app.me.id, role: app.me.position }],
-      unread: 0,
-      poll: { dark: 1, white: 0, mine: 'dark' },
-      messages: [
-        {
-          id: uid('msg'),
-          authorId: null,
-          system: true,
-          text: `Lobby created by ${app.me.name}`,
-          t: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+    const weeks = repeatWeekly ? 4 : 1
+    let firstId = null
+    for (let week = 0; week < weeks; week += 1) {
+      const weekKickoff = new Date(kickoff.getTime() + week * 7 * 86400000)
+      const matchId = week === 0 ? uid('m') : uid('m')
+      if (week === 0) firstId = matchId
+      app.createMatch({
+        id: matchId,
+        ...{
+          city,
+          venue: venue.trim(),
+          neighborhood: neighborhood.trim(),
+          kickoff: weekKickoff.toISOString(),
         },
-      ],
-    })
-    app.showToast('Match published — lobby is live')
-    onPublished(matchId)
+        duration,
+        format,
+        maxPlayers,
+        price,
+        fieldPrice,
+        skill,
+        visibility,
+        hostId: app.me.id,
+        surface: 'Artificial turf',
+        lat: location.lat,
+        lng: location.lng,
+        urgent: maxPlayers - 1 <= 5 ? ['Need more players'] : [],
+        squad: [{ playerId: app.me.id, role: app.me.position }],
+        unread: 0,
+        poll: { dark: 1, white: 0, mine: 'dark' },
+        messages: [
+          {
+            id: uid('msg'),
+            authorId: null,
+            system: true,
+            text: `Lobby created by ${app.me.name}`,
+            t: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+          },
+        ],
+      })
+    }
+    app.showToast(repeatWeekly ? '4 weekly matches published' : 'Match published — lobby is live')
+    if (firstId) onPublished(firstId)
     setVenue('')
     setNeighborhood('')
   }
@@ -172,6 +211,24 @@ export function CreateMatch({ city, onPublished }) {
         <p className="mt-1 text-[11px] text-white/45">
           Two minutes to a full squad. Shared straight to {city}.
         </p>
+        <div className="mt-3 flex gap-2">
+          <button
+            type="button"
+            onClick={saveTemplate}
+            className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10.5px] font-semibold text-white/70"
+          >
+            Save as template
+          </button>
+          {hasTemplate && (
+            <button
+              type="button"
+              onClick={applyTemplate}
+              className="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-[10.5px] font-semibold text-emerald-300"
+            >
+              Use saved template
+            </button>
+          )}
+        </div>
       </header>
 
       <div className="space-y-3">
@@ -278,6 +335,15 @@ export function CreateMatch({ city, onPublished }) {
               </Pill>
             ))}
           </div>
+          <label className="mt-2.5 flex items-center gap-2 text-[11px] text-white/60">
+            <input
+              type="checkbox"
+              checked={repeatWeekly}
+              onChange={(event) => setRepeatWeekly(event.target.checked)}
+              className="h-4 w-4 rounded border-white/20 bg-white/[0.05]"
+            />
+            Repeat weekly for 4 weeks
+          </label>
         </Step>
 
         <Step index={3} title="Format & squad size">

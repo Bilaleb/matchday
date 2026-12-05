@@ -2,7 +2,7 @@ import { MapPin, Clock, Users, Zap, ChevronRight, Check } from 'lucide-react'
 import { Badge, ProgressBar, Avatar } from './ui'
 import { dayLabel, money, timeLabel } from '../lib/utils'
 
-export function MatchCard({ match, squadsFor, onOpen, onJoin, joined, compact = false }) {
+export function MatchCard({ match, squadsFor, onOpen, onJoin, onJoinWaitlist, joined, compact = false }) {
   const filled = match.squad.length
   const spots = match.maxPlayers - filled
   const host = squadsFor(match)[0]?.player
@@ -134,13 +134,19 @@ export function MatchCard({ match, squadsFor, onOpen, onJoin, joined, compact = 
             <Check size={14} /> In squad
             <ChevronRight size={14} className="opacity-60" />
           </button>
-        ) : (
+        ) : spots > 0 ? (
           <button
             onClick={() => onJoin(match.id)}
-            disabled={spots === 0}
-            className="rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-5 py-2.5 text-xs font-bold text-[#04130d] shadow-[0_8px_20px_-8px_rgba(16,185,129,0.9)] transition active:scale-[0.97] disabled:opacity-40 disabled:shadow-none"
+            className="rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-5 py-2.5 text-xs font-bold text-[#04130d] shadow-[0_8px_20px_-8px_rgba(16,185,129,0.9)] transition active:scale-[0.97]"
           >
             Join Match
+          </button>
+        ) : (
+          <button
+            onClick={() => onJoinWaitlist?.(match.id)}
+            className="rounded-xl border border-amber-400/30 bg-amber-500/15 px-4 py-2.5 text-xs font-bold text-amber-200"
+          >
+            Join waitlist
           </button>
         )}
       </div>

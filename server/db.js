@@ -210,12 +210,47 @@ const SCHEMA = [
     first_at TEXT,
     last_at TEXT
   )`,
+  // Post-match feedback between players.
+  `CREATE TABLE IF NOT EXISTS feedback (
+    id TEXT PRIMARY KEY,
+    match_id TEXT NOT NULL,
+    from_player_id TEXT NOT NULL,
+    to_player_id TEXT NOT NULL,
+    rating INTEGER NOT NULL,
+    comment TEXT,
+    created_at TEXT NOT NULL
+  )`,
+  // Web push subscriptions for a player's devices.
+  `CREATE TABLE IF NOT EXISTS push_subscriptions (
+    id TEXT PRIMARY KEY,
+    player_id TEXT NOT NULL,
+    endpoint TEXT NOT NULL,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
+  // Players waiting for a spot in a full match.
+  `CREATE TABLE IF NOT EXISTS waitlist (
+    match_id TEXT NOT NULL,
+    player_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (match_id, player_id)
+  )`,
   // Every auth email sent, for cool-downs and the daily sending cap.
   `CREATE TABLE IF NOT EXISTS email_sends (
     id TEXT PRIMARY KEY,
     purpose TEXT NOT NULL,
     address TEXT NOT NULL,
     sent_at TEXT NOT NULL
+  )`,
+  // Player reports for moderation.
+  `CREATE TABLE IF NOT EXISTS reports (
+    id TEXT PRIMARY KEY,
+    reporter_id TEXT NOT NULL,
+    target_type TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    reason TEXT,
+    created_at TEXT NOT NULL
   )`,
 ]
 
@@ -347,6 +382,55 @@ function mapPlayer(row) {
 
 export async function playerExists(playerId) {
   return Boolean(await get('SELECT 1 AS ok FROM players WHERE id = ?', playerId))
+}
+
+export async function savePushSubscription(playerId, subscription) {
+  const endpoint = String(subscription?.endpoint || '').trim()
+  const p256dh = String(subscription?.keys?.p256dh || '').trim()
+  const auth = String(subscription?.keys?.auth || '').trim()
+  if (!endpoint || !p256dh || !auth) throw new HttpError(400, 'Invalid push subscription')
+  const existing = await get('SELECT id FROM push_subscriptions WHERE player_id = ? AND endpoint = ?', playerId, endpoint)
+  if (existing) {
+    await run('UPDATE push_subscriptions SET p256dh = ?, auth = ? WHERE id = ?', p256dh, auth, existing.id)
+    return bootstrap(playerId)
+  }
+  await run(
+    'INSERT INTO push_subscriptions (id, player_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    uid('push'),
+    playerId,
+    endpoint,
+    p256dh,
+    auth,
+    nowIso(),
+  )
+  return bootstrap(playerId)
+}
+
+export async function removePushSubscription(playerId, endpoint) {
+  await run('DELETE FROM push_subscriptions WHERE player_id = ? AND endpoint = ?', playerId, endpoint)
+  return bootstrap(playerId)
+}
+
+export async function getPushSubscriptions(playerIds) {
+  if (!playerIds?.length) return []
+  const placeholders = playerIds.map(() => '?').join(',')
+  return all(`SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE player_id IN (${placeholders})`, ...playerIds)
+}
+
+export async function reportPlayer(reporterId, targetId, reason = '') {
+  if (reporterId === targetId) throw new HttpError(400, 'You cannot report yourself')
+  if (!(await playerExists(targetId))) throw new HttpError(404, 'Player not found')
+  const cleanReason = String(reason || '').trim().slice(0, 500)
+  await run(
+    'INSERT INTO reports (id, reporter_id, target_type, target_id, reason, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    uid('report'),
+    reporterId,
+    'player',
+    targetId,
+    cleanReason || null,
+    nowIso(),
+  )
+  return bootstrap(reporterId)
 }
 
 export async function pruneExpiredMatches() {
@@ -522,6 +606,17 @@ async function addLobbyMessage(matchId, authorId, text, { system = false, quick 
     for (const entry of squad) {
       if (entry.player_id !== authorId) await ensureUnread(entry.player_id, 'lobby', matchId)
     }
+    // Only user-authored messages should wake devices; system notices stay in-app.
+    try {
+      const targets = squad.map((entry) => entry.player_id).filter((id) => id && id !== authorId)
+      globalThis.matchdayNotifyPlayers?.(targets, {
+        title: 'Matchday lobby',
+        body: text,
+        url: `/match/${matchId}`,
+      })
+    } catch {
+      // Push is best-effort.
+    }
   }
 }
 
@@ -679,6 +774,88 @@ export async function updateMatch(playerId, matchId, input = {}) {
   await run(`UPDATE matches SET ${updates.join(', ')} WHERE id = ?`, ...values, matchId)
   await addLobbyMessage(matchId, null, 'The host updated the match details', { system: true })
   return bootstrap(playerId)
+}
+
+export async function joinWaitlist(playerId, matchId) {
+  await getMatch(matchId)
+  const member = await get('SELECT 1 AS ok FROM squad WHERE match_id = ? AND player_id = ?', matchId, playerId)
+  if (member) return bootstrap(playerId)
+  await run(
+    'INSERT OR IGNORE INTO waitlist (match_id, player_id, created_at) VALUES (?, ?, ?)',
+    matchId,
+    playerId,
+    nowIso(),
+  )
+  return bootstrap(playerId)
+}
+
+export async function leaveMatch(playerId, matchId) {
+  await getMatch(matchId)
+  const member = await get('SELECT 1 AS ok FROM squad WHERE match_id = ? AND player_id = ?', matchId, playerId)
+  if (!member) return bootstrap(playerId)
+  await run('DELETE FROM squad WHERE match_id = ? AND player_id = ?', matchId, playerId)
+
+  const next = await get('SELECT player_id FROM waitlist WHERE match_id = ? ORDER BY created_at ASC LIMIT 1', matchId)
+  if (next?.player_id) {
+    await run('DELETE FROM waitlist WHERE match_id = ? AND player_id = ?', matchId, next.player_id)
+    const player = await get('SELECT name, position FROM players WHERE id = ?', next.player_id)
+    await run(
+      'INSERT INTO squad (match_id, player_id, role, paid, joined_at, added_by) VALUES (?, ?, ?, 0, ?, ?)',
+      matchId,
+      next.player_id,
+      player?.position || 'MID',
+      nowIso(),
+      next.player_id,
+    )
+    await addLobbyMessage(matchId, null, `${player?.name || 'A player'} was promoted from the waitlist`, {
+      system: true,
+    })
+    globalThis.matchdayNotifyPlayers?.([next.player_id], {
+      title: 'Matchday',
+      body: 'You were promoted from the waitlist',
+      url: `/match/${matchId}`,
+    })
+  }
+  const me = await get('SELECT name FROM players WHERE id = ?', playerId)
+  await addLobbyMessage(matchId, null, `${me?.name || 'A player'} left the squad`, { system: true })
+  return bootstrap(playerId)
+}
+
+export async function markNoShow(hostId, matchId, targetId) {
+  const match = await getMatch(matchId)
+  if (match.host_id !== hostId) throw new HttpError(403, 'Only the host can mark no-shows')
+  await run('UPDATE players SET reliability = CASE WHEN reliability >= 5 THEN reliability - 5 ELSE 0 END WHERE id = ?', targetId)
+  await addLobbyMessage(matchId, null, 'A no-show was recorded', { system: true })
+  return bootstrap(hostId)
+}
+
+export async function submitFeedback(fromId, matchId, toPlayerId, rating, comment = '') {
+  await getMatch(matchId)
+  const existing = await get(
+    'SELECT id FROM feedback WHERE match_id = ? AND from_player_id = ? AND to_player_id = ?',
+    matchId,
+    fromId,
+    toPlayerId,
+  )
+  if (existing) return bootstrap(fromId)
+  const cleanRating = Math.max(1, Math.min(5, Number(rating) || 3))
+  await run(
+    'INSERT INTO feedback (id, match_id, from_player_id, to_player_id, rating, comment, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    uid('feedback'),
+    matchId,
+    fromId,
+    toPlayerId,
+    cleanRating,
+    String(comment || '').trim().slice(0, 280) || null,
+    nowIso(),
+  )
+  // Nudge reliability up or down based on the rating.
+  if (cleanRating >= 4) {
+    await run('UPDATE players SET reliability = CASE WHEN reliability <= 97 THEN reliability + 2 ELSE 99 END WHERE id = ?', toPlayerId)
+  } else if (cleanRating <= 2) {
+    await run('UPDATE players SET reliability = CASE WHEN reliability >= 3 THEN reliability - 2 ELSE 0 END WHERE id = ?', toPlayerId)
+  }
+  return bootstrap(fromId)
 }
 
 export async function joinMatch(playerId, matchId, role) {

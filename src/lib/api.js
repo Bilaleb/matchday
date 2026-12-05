@@ -85,6 +85,20 @@ export const api = {
       body: { candidateId },
     }),
   markNotificationsRead: () => request('/notifications/read', { method: 'POST', body: {} }),
+  reportPlayer: (playerId, reason) =>
+    request(`/players/${encodeURIComponent(playerId)}/report`, { method: 'POST', body: { reason } }),
+  joinWaitlist: (matchId) =>
+    request(`/matches/${encodeURIComponent(matchId)}/waitlist`, { method: 'POST', body: {} }),
+  leaveMatch: (matchId) => request(`/matches/${encodeURIComponent(matchId)}/leave`, { method: 'POST', body: {} }),
+  markNoShow: (matchId, playerId) =>
+    request(`/matches/${encodeURIComponent(matchId)}/no-show`, { method: 'POST', body: { playerId } }),
+  pushPublicKey: () => request('/push/public-key'),
+  pushSubscribe: (subscription) =>
+    request('/push/subscribe', { method: 'POST', body: { subscription } }),
+  pushUnsubscribe: (endpoint) =>
+    request('/push/unsubscribe', { method: 'POST', body: { endpoint } }),
+  submitFeedback: (matchId, toPlayerId, rating, comment) =>
+    request(`/matches/${encodeURIComponent(matchId)}/feedback`, { method: 'POST', body: { toPlayerId, rating, comment } }),
 }
 
 export const googleSignInUrl = '/api/auth/google'

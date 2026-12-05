@@ -211,6 +211,8 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
   const [guestOpen, setGuestOpen] = useState(false)
   const [guestName, setGuestName] = useState('')
   const [guestRole, setGuestRole] = useState('MID')
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [ratedPlayers, setRatedPlayers] = useState(() => new Set())
   const [draft, setDraft] = useState('')
   const chatEnd = useRef(null)
 
@@ -333,6 +335,36 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
     app.showToast(`${name} starts at ${role} — free guest spot`)
   }
 
+  const downloadCalendar = () => {
+    const start = new Date(match.kickoff)
+    const end = new Date(start.getTime() + (match.duration || 90) * 60000)
+    const formatIcs = (date) => date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z'
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Matchday//EN',
+      'BEGIN:VEVENT',
+      `UID:${match.id}@matchday`,
+      `DTSTAMP:${formatIcs(new Date())}`,
+      `DTSTART:${formatIcs(start)}`,
+      `DTEND:${formatIcs(end)}`,
+      `SUMMARY:${match.venue} — ${match.format}`,
+      `DESCRIPTION:${match.neighborhood}, ${match.city}`,
+      `LOCATION:${match.venue}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n')
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${match.venue.replace(/[^a-z0-9]+/gi, '-')}.ics`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+  }
+
   return (
     <div className="pb-4">
       <header className="sticky top-0 z-30 -mx-4 mb-3 border-b border-white/[0.06] bg-[#0B0F19]/95 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-xl">
@@ -397,6 +429,23 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
             <Navigation size={11} /> Open the pitch location in Maps
           </a>
         )}
+        <button
+          onClick={downloadCalendar}
+          className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] py-2 text-[10.5px] font-semibold text-white/70"
+        >
+          <Calendar size={11} /> Add match to calendar
+        </button>
+        {joined && match.hostId !== app.me.id && (
+          <button
+            onClick={() => {
+              app.leaveMatch(match.id)
+              onBack()
+            }}
+            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-400/25 bg-rose-500/10 py-2 text-[10.5px] font-semibold text-rose-200"
+          >
+            Leave match
+          </button>
+        )}
       </header>
 
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -432,6 +481,68 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
       ) : (
         <div className="anim-fade-in space-y-3">
           <JerseyPoll match={match} />
+
+          {match.hostId === app.me.id && (
+            <div className="glass rounded-2xl p-3.5">
+              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">
+                Mark no-shows
+              </p>
+              <div className="space-y-1.5">
+                {entries
+                  .filter((entry) => entry.playerId !== app.me.id)
+                  .map((entry) => (
+                    <div key={entry.playerId} className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[11px] text-white/75">{entry.player.name}</span>
+                      <button
+                        onClick={() => app.markNoShow(match.id, entry.playerId)}
+                        className="rounded-lg border border-rose-400/25 bg-rose-500/10 px-2.5 py-1 text-[9.5px] font-semibold text-rose-200"
+                      >
+                        No-show
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+
+          {joined && (
+            <div className="glass rounded-2xl p-3.5">
+              <button
+                onClick={() => setFeedbackOpen((value) => !value)}
+                className="flex w-full items-center justify-between text-[10px] font-bold uppercase tracking-[0.16em] text-white/40"
+              >
+                <span>Rate teammates</span>
+                <span>{feedbackOpen ? 'Hide' : 'Show'}</span>
+              </button>
+              {feedbackOpen && (
+                <div className="mt-2.5 space-y-2.5">
+                  {entries
+                    .filter((entry) => entry.playerId !== app.me.id)
+                    .map((entry) => (
+                      <div key={entry.playerId} className="rounded-xl border border-white/[0.06] bg-black/20 p-2.5">
+                        <p className="text-[11px] font-semibold text-white">{entry.player.name}</p>
+                        <div className="mt-2 flex gap-1.5">
+                          {[1, 2, 3, 4, 5].map((rating) => (
+                            <button
+                              key={rating}
+                              disabled={ratedPlayers.has(entry.playerId)}
+                              onClick={() => {
+                                app.submitFeedback(match.id, entry.playerId, rating)
+                                setRatedPlayers((current) => new Set(current).add(entry.playerId))
+                                app.showToast(`Rated ${entry.player.name.split(' ')[0]}`)
+                              }}
+                              className="grid h-7 w-7 place-items-center rounded-lg border border-white/10 bg-white/[0.04] text-[10px] font-bold text-white/70 disabled:opacity-35"
+                            >
+                              {rating}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="space-y-3 pb-2">
             {match.messages.map((message) => {
