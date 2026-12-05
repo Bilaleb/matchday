@@ -8,7 +8,10 @@
     "server": "node server/index.js",
     "start": "node server/index.js",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "check:dm": "node scripts/check-dm.mjs",
+    "check:matches": "node scripts/check-matches.mjs",
+    "check:api": "node scripts/check-dm.mjs && node scripts/check-matches.mjs"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
