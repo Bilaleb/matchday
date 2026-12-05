@@ -214,7 +214,6 @@ const parseJson = (value, fallback) => {
   }
 }
 
-const stmt = (sql) => db.prepare(sql)
 const group = (rows, key) => {
   const map = new Map()
   for (const row of rows) {
@@ -482,7 +481,7 @@ export async function createMatch(playerId, input) {
   await run('INSERT OR REPLACE INTO poll_votes (match_id, player_id, side) VALUES (?, ?, ?)', id,
     playerId,
     'dark',)
-  addLobbyMessage(id, null, `Lobby created by ${me.name}`, { system: true })
+  await addLobbyMessage(id, null, `Lobby created by ${me.name}`, { system: true })
   return bootstrap(playerId)
 }
 
@@ -584,7 +583,7 @@ async function findThread(playerId, peerId) {
 
 export async function ensureDm(playerId, peerId) {
   if (playerId === peerId) throw new HttpError(400, 'You cannot message yourself')
-  if (!playerExists(peerId)) throw new HttpError(404, 'Player not found')
+  if (!(await playerExists(peerId))) throw new HttpError(404, 'Player not found')
   if (!(await findThread(playerId, peerId))) {
     const [a, b] = [playerId, peerId].sort()
     await run('INSERT INTO dm_threads (id, a_id, b_id, created_at) VALUES (?, ?, ?, ?)', `dm-${peerId}`,
@@ -598,8 +597,9 @@ export async function ensureDm(playerId, peerId) {
 export async function postDmMessage(playerId, peerId, text) {
   if (playerId === peerId) throw new HttpError(400, 'You cannot message yourself')
   const clean = cleanMessage(text)
-  ensureDm(playerId, peerId)
-  const thread = findThread(playerId, peerId)
+  await ensureDm(playerId, peerId)
+  const thread = await findThread(playerId, peerId)
+  if (!thread) throw new HttpError(404, 'Conversation not found')
 
   await run(
     'INSERT INTO dm_messages (id, thread_id, author_id, text, t, created_at) VALUES (?, ?, ?, ?, ?, ?)',
@@ -636,11 +636,6 @@ export async function markNotificationsRead(playerId) {
   await run('UPDATE notifications SET unread = 0 WHERE player_id = ?', playerId)
   return bootstrap(playerId)
 }
-
-export async function countMatches(playerId) {
-  return await get('SELECT COUNT(*) AS n FROM matches WHERE host_id = ?', playerId).n
-}
-
 
 // Channels are app-level, not demo content: every deployment starts with the
 // three locker-room rooms and no matches, players or messages.

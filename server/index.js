@@ -34,43 +34,6 @@ const TYPES = {
   '.woff2': 'font/woff2',
 }
 
-/* ---------- live updates (SSE) ---------- */
-const streams = new Set()
-
-function broadcast() {
-  const payload = `data: ${JSON.stringify({ type: 'update', at: Date.now() })}\n\n`
-  for (const res of streams) {
-    try {
-      res.write(payload)
-    } catch {
-      streams.delete(res)
-    }
-  }
-}
-
-function openStream(req, res) {
-  res.writeHead(200, {
-    'content-type': 'text/event-stream; charset=utf-8',
-    'cache-control': 'no-cache, no-transform',
-    connection: 'keep-alive',
-    'x-accel-buffering': 'no',
-  })
-  res.write('retry: 3000\n\n')
-  res.write(`data: ${JSON.stringify({ type: 'hello' })}\n\n`)
-  streams.add(res)
-  req.on('close', () => streams.delete(res))
-}
-
-setInterval(() => {
-  for (const res of streams) {
-    try {
-      res.write(': ping\n\n')
-    } catch {
-      streams.delete(res)
-    }
-  }
-}, 25000).unref()
-
 /* ---------- helpers ---------- */
 function sendJson(res, status, payload) {
   const body = JSON.stringify(payload)
@@ -356,7 +319,6 @@ const routes = [
     async (req, res, match, { body }) => {
       const session = await auth.signup(body)
       setSessionCookie(req, res, session.token)
-      broadcast()
       const state = await store.bootstrap(session.playerId)
       sendJson(res, 201, { me: state?.me || null })
     },
@@ -399,7 +361,6 @@ const routes = [
     /^\/api\/profile$/,
     async (req, res, match, { body, playerId }) => {
       await auth.updateProfile(playerId, body)
-      broadcast()
       sendJson(res, 200, { state: await store.bootstrap(playerId) })
     },
   ],
@@ -417,7 +378,6 @@ const routes = [
     /^\/api\/matches$/,
     async (req, res, match, { body, playerId }) => {
       const state = await store.createMatch(playerId, body)
-      broadcast()
       sendJson(res, 201, { state })
     },
   ],
@@ -426,7 +386,6 @@ const routes = [
     /^\/api\/matches\/([\w-]+)\/join$/,
     async (req, res, match, { body, playerId }) => {
       const state = await store.joinMatch(playerId, match[1], body.role)
-      broadcast()
       sendJson(res, 200, { state })
     },
   ],
@@ -435,7 +394,6 @@ const routes = [
     /^\/api\/matches\/([\w-]+)\/lock$/,
     async (req, res, match, { playerId }) => {
       const state = await store.lockSpot(playerId, match[1])
-      broadcast()
       sendJson(res, 200, { state })
     },
   ],
@@ -444,7 +402,6 @@ const routes = [
     /^\/api\/matches\/([\w-]+)\/poll$/,
     async (req, res, match, { body, playerId }) => {
       const state = await store.votePoll(playerId, match[1], body.side)
-      broadcast()
       sendJson(res, 200, { state })
     },
   ],
@@ -453,7 +410,6 @@ const routes = [
     /^\/api\/matches\/([\w-]+)\/messages$/,
     async (req, res, match, { body, playerId }) => {
       const state = await store.postLobbyMessage(playerId, match[1], body.text, body.quick)
-      broadcast()
       sendJson(res, 201, { state })
     },
   ],
@@ -470,7 +426,6 @@ const routes = [
     /^\/api\/channels\/([\w-]+)\/messages$/,
     async (req, res, match, { body, playerId }) => {
       const state = await store.postChannelMessage(playerId, match[1], body.text)
-      broadcast()
       sendJson(res, 201, { state })
     },
   ],
@@ -495,7 +450,6 @@ const routes = [
     /^\/api\/dms\/([\w-]+)\/messages$/,
     async (req, res, match, { body, playerId }) => {
       const state = await store.postDmMessage(playerId, match[1], body.text)
-      broadcast()
       sendJson(res, 201, { state })
     },
   ],
@@ -512,7 +466,6 @@ const routes = [
     /^\/api\/history\/([\w-]+)\/vote$/,
     async (req, res, match, { body, playerId }) => {
       const state = await store.voteMvp(playerId, match[1], body.candidateId)
-      broadcast()
       sendJson(res, 200, { state })
     },
   ],
@@ -580,13 +533,6 @@ async function handleRequest(req, res) {
       return res.end()
     }
 
-    if (url.pathname === '/api/events' && req.method === 'GET') {
-      // SSE live push is not available on serverless hosts (connection lifetime
-      // limits). Clients poll /api/bootstrap instead (see src/lib/api.js).
-      res.writeHead(204, { 'cache-control': 'no-store' })
-      return res.end()
-    }
-
     if (url.pathname.startsWith('/api/')) {
       for (const [method, pattern, handler] of routes) {
         const match = url.pathname.match(pattern)
@@ -615,41 +561,36 @@ async function handleRequest(req, res) {
   }
 }
 
-const server = http.createServer(handleRequest)
-
+// On Vercel the platform invokes handleRequest for every request, so no socket
+// is opened. Locally (npm start / npm run server) we still listen ourselves.
 if (!process.env.VERCEL) {
-server.listen(PORT, HOST, () => {
-  console.log(`[matchday] API listening on http://${HOST}:${PORT}`)
-  if (auth.googleEnabled()) {
-    if (process.env.GOOGLE_CLIENT_SECRET === process.env.GOOGLE_CLIENT_ID) {
-      console.warn('[matchday] WARNING: GOOGLE_CLIENT_SECRET equals GOOGLE_CLIENT_ID; Google token exchange will fail. Set the real client secret from Google Cloud Console.')
-    }
-    const redirect = process.env.GOOGLE_REDIRECT_URI
-    if (redirect && redirect !== redirect.match(/https?:\/\/[^\s()]+/i)?.[0]) {
-      console.warn('[matchday] WARNING: GOOGLE_REDIRECT_URI looked malformed and was sanitized.')
-    }
-  }
-  console.log(`[matchday] Google sign-in ${auth.googleEnabled() ? 'enabled' : 'not configured (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)'}`)
-  console.log(`[matchday] static build ${existsSync(distDir) ? 'served from dist/' : 'not built yet (dev uses Vite)'}`)
-})
-}
+  const server = http.createServer(handleRequest)
 
-function shutdown() {
-  for (const res of streams) {
-    try {
-      res.end()
-    } catch {
-      /* ignore */
+  server.listen(PORT, HOST, () => {
+    console.log(`[matchday] API listening on http://${HOST}:${PORT}`)
+    if (auth.googleEnabled()) {
+      if (process.env.GOOGLE_CLIENT_SECRET === process.env.GOOGLE_CLIENT_ID) {
+        console.warn('[matchday] WARNING: GOOGLE_CLIENT_SECRET equals GOOGLE_CLIENT_ID; Google token exchange will fail. Set the real client secret from Google Cloud Console.')
+      }
+      const redirect = process.env.GOOGLE_REDIRECT_URI
+      if (redirect && redirect !== redirect.match(/https?:\/\/[^\s()]+/i)?.[0]) {
+        console.warn('[matchday] WARNING: GOOGLE_REDIRECT_URI looked malformed and was sanitized.')
+      }
     }
-  }
-  server.close(async () => {
-    await store.closeDb?.()
-    process.exit(0)
+    console.log(`[matchday] Google sign-in ${auth.googleEnabled() ? 'enabled' : 'not configured (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)'}`)
+    console.log(`[matchday] static build ${existsSync(distDir) ? 'served from dist/' : 'not built yet (dev uses Vite)'}`)
   })
-}
 
-process.on('SIGINT', shutdown)
-process.on('SIGTERM', shutdown)
+  const shutdown = () => {
+    server.close(async () => {
+      await store.closeDb?.()
+      process.exit(0)
+    })
+  }
+
+  process.on('SIGINT', shutdown)
+  process.on('SIGTERM', shutdown)
+}
 
 export default handleRequest
 export { handleRequest }
