@@ -38,6 +38,35 @@ export function googleEnabled() {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET)
 }
 
+export function hcaptchaEnabled() {
+  return Boolean(process.env.HCAPTCHA_SECRET_KEY || process.env.HCAPTCHA_SECRET)
+}
+
+export function hcaptchaSiteKey() {
+  return process.env.HCAPTCHA_SITE_KEY || process.env.VITE_HCAPTCHA_SITE_KEY || process.env.HCAPTCHA_SITEKEY || ''
+}
+
+async function verifyCaptcha(token) {
+  const secret = process.env.HCAPTCHA_SECRET_KEY || process.env.HCAPTCHA_SECRET
+  if (!secret) return
+  const response = String(token || '').trim()
+  if (!response) throw new HttpError(400, 'Please complete the captcha')
+  let data
+  try {
+    const result = await fetch('https://hcaptcha.com/siteverify', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ secret, response }).toString(),
+    })
+    data = await result.json()
+  } catch {
+    throw new HttpError(503, 'Captcha service is unavailable — try again')
+  }
+  if (!data?.success) {
+    throw new HttpError(400, 'Captcha verification failed — try again')
+  }
+}
+
 export async function createSession(playerId) {
   const token = randomBytes(32).toString('hex')
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400000).toISOString()
@@ -208,7 +237,8 @@ async function uniquePlayerId(base) {
  * First signup step: hold the details, email a 6-digit code and wait for the
  * code before creating the player.
  */
-export async function startSignup({ username, password, name, position, email } = {}) {
+export async function startSignup({ username, password, name, position, email, captchaToken, hcaptchaToken, hCaptchaToken, token, captcha } = {}) {
+  await verifyCaptcha(captchaToken || hcaptchaToken || hCaptchaToken || token || captcha)
   const handle = cleanUsername(username)
   const secret = cleanPassword(password)
   const mail = cleanEmail(email)
@@ -348,7 +378,8 @@ export async function resetPassword({ email, code, newPassword } = {}) {
   return { ok: true }
 }
 
-export async function login({ username, password } = {}) {
+export async function login({ username, password, captchaToken, hcaptchaToken, hCaptchaToken, token, captcha } = {}) {
+  await verifyCaptcha(captchaToken || hcaptchaToken || hCaptchaToken || token || captcha)
   const handle = String(username || '').trim().toLowerCase()
   await assertNotLocked('login', handle)
   const row =

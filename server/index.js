@@ -325,6 +325,13 @@ const routes = [
   ],
   [
     'GET',
+    /^\/api\/captcha\/site-key$/,
+    async (req, res) => {
+      sendJson(res, 200, { siteKey: auth.hcaptchaSiteKey() })
+    },
+  ],
+  [
+    'GET',
     /^\/api\/auth\/me$/,
     async (req, res) => {
       const playerId = await auth.sessionPlayer(sessionToken(req))

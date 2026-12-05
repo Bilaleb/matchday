@@ -478,8 +478,8 @@ export function AppProvider({ children }) {
   }, [persistQueue, refresh])
 
   const signIn = useCallback(
-    async ({ username, password }) => {
-      const data = await api.login({ username, password })
+    async ({ username, password, captchaToken }) => {
+      const data = await api.login({ username, password, captchaToken })
       await enterApp()
       return data
     },

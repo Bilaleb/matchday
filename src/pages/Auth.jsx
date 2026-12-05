@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -70,6 +70,59 @@ export function AuthScreen() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [siteKey, setSiteKey] = useState(import.meta.env.VITE_HCAPTCHA_SITE_KEY || '')
+  const [captchaToken, setCaptchaToken] = useState('')
+  const captchaContainerRef = useRef(null)
+  const captchaWidgetIdRef = useRef(null)
+
+  useEffect(() => {
+    if (siteKey) return
+    fetch('/api/captcha/site-key')
+      .then((response) => response.json())
+      .then((data) => {
+        if (data?.siteKey) setSiteKey(data.siteKey)
+      })
+      .catch(() => {})
+  }, [siteKey])
+
+  useEffect(() => {
+    if (!siteKey || !captchaContainerRef.current) return
+    let cancelled = false
+    const render = () => {
+      if (cancelled || !window.hcaptcha || !captchaContainerRef.current) return
+      try {
+        captchaWidgetIdRef.current = window.hcaptcha.render(captchaContainerRef.current, {
+          sitekey: siteKey,
+          callback: (token) => setCaptchaToken(token || ''),
+          'expired-callback': () => setCaptchaToken(''),
+          'error-callback': () => setCaptchaToken(''),
+        })
+      } catch {
+        /* ignore render errors */
+      }
+    }
+    if (window.hcaptcha) {
+      render()
+      return
+    }
+    const script = document.createElement('script')
+    script.src = 'https://js.hcaptcha.com/1/api.js?render=explicit'
+    script.async = true
+    script.defer = true
+    script.onload = render
+    document.head.appendChild(script)
+    return () => {
+      cancelled = true
+      try {
+        if (captchaWidgetIdRef.current !== null && window.hcaptcha) {
+          window.hcaptcha.remove(captchaWidgetIdRef.current)
+        }
+      } catch {
+        /* ignore */
+      }
+      captchaWidgetIdRef.current = null
+    }
+  }, [siteKey])
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -94,6 +147,14 @@ export function AuthScreen() {
       await task()
     } catch (failure) {
       setError(failure?.message || 'Something went wrong — try again.')
+      setCaptchaToken('')
+      if (captchaWidgetIdRef.current !== null && window.hcaptcha) {
+        try {
+          window.hcaptcha.reset(captchaWidgetIdRef.current)
+        } catch {
+          /* ignore */
+        }
+      }
     } finally {
       setBusy(false)
     }
@@ -102,9 +163,13 @@ export function AuthScreen() {
   const submit = (event) => {
     event.preventDefault()
     if (view === 'auth') {
+      if (siteKey && !captchaToken) {
+        setError('Please complete the captcha first.')
+        return
+      }
       return perform(async () => {
         if (mode === 'signup') {
-          const result = await app.startSignup({ username, password, name, position, email })
+          const result = await app.startSignup({ username, password, name, position, email, captchaToken })
           setPending(result)
           setCode('')
           setView('verify')
@@ -115,7 +180,16 @@ export function AuthScreen() {
             )
           }
         } else {
-          await app.signIn({ username, password })
+          await app.signIn({ username, password, captchaToken })
+        }
+        // Reset the widget so the single-use token is not reused.
+        setCaptchaToken('')
+        if (captchaWidgetIdRef.current !== null && window.hcaptcha) {
+          try {
+            window.hcaptcha.reset(captchaWidgetIdRef.current)
+          } catch {
+            /* ignore */
+          }
         }
       })
     }
@@ -156,9 +230,13 @@ export function AuthScreen() {
     return undefined
   }
 
-  const resendCode = () =>
-    perform(async () => {
-      const result = await app.startSignup({ username, password, name, position, email })
+  const resendCode = () => {
+    if (siteKey && !captchaToken) {
+      setError('Please complete the captcha first.')
+      return
+    }
+    return perform(async () => {
+      const result = await app.startSignup({ username, password, name, position, email, captchaToken })
       setPending(result)
       setCode('')
       setNotice(`We sent a new code to ${result.email}.`)
@@ -167,7 +245,16 @@ export function AuthScreen() {
           ? ''
           : 'Email delivery is not configured on this server yet, so the code was written to the server log.',
       )
+      setCaptchaToken('')
+      if (captchaWidgetIdRef.current !== null && window.hcaptcha) {
+        try {
+          window.hcaptcha.reset(captchaWidgetIdRef.current)
+        } catch {
+          /* ignore */
+        }
+      }
     })
+  }
 
   const backToAuth = (nextMode) => {
     if (nextMode) setMode(nextMode)
@@ -417,6 +504,12 @@ export function AuthScreen() {
                     </button>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {siteKey && (
+              <div className="flex justify-center py-1">
+                <div ref={captchaContainerRef} />
               </div>
             )}
 
