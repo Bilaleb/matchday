@@ -741,7 +741,10 @@ async function handleRequest(req, res) {
       for (const [method, pattern, handler] of routes) {
         const match = url.pathname.match(pattern)
         if (!match || req.method !== method) continue
-        const isPublic = url.pathname === '/api/health' || PUBLIC_AUTH.test(url.pathname)
+        const isPublic =
+          url.pathname === '/api/health' ||
+          url.pathname === '/api/captcha/site-key' ||
+          PUBLIC_AUTH.test(url.pathname)
         const playerId = isPublic ? null : await currentPlayer(req)
         if (BODY_METHODS.has(method)) rateLimit(playerId || `ip:${clientAddress(req)}`, url.pathname)
         const body = BODY_METHODS.has(method) ? await readBody(req) : {}
