@@ -11,8 +11,9 @@
     "preview": "vite preview --host 0.0.0.0",
     "check:auth": "node scripts/check-auth.mjs",
     "check:dm": "node scripts/check-dm.mjs",
+    "check:users": "node scripts/check-users.mjs",
     "check:matches": "node scripts/check-matches.mjs",
-    "check:api": "node scripts/check-auth.mjs && node scripts/check-dm.mjs && node scripts/check-matches.mjs"
+    "check:api": "node scripts/check-auth.mjs && node scripts/check-dm.mjs && node scripts/check-matches.mjs && node scripts/check-users.mjs"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

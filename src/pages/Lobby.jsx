@@ -489,22 +489,39 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
               </p>
               <button
                 onClick={() => {
-                  const list = [...entries].sort(
-                    (a, b) => (b.player?.reliability || 50) - (a.player?.reliability || 50),
-                  )
+                  // Balance by position first, then by reliability, so each side
+                  // keeps a goalkeeper and a fair mix of outfield roles.
+                  const byRole = entries.reduce((acc, entry) => {
+                    const role = entry.role || 'MID'
+                    if (!acc[role]) acc[role] = []
+                    acc[role].push(entry)
+                    return acc
+                  }, {})
                   const teamA = []
                   const teamB = []
                   let scoreA = 0
                   let scoreB = 0
-                  for (const entry of list) {
-                    const weight = entry.player?.reliability || 50
-                    if (scoreA <= scoreB) {
-                      teamA.push(entry)
-                      scoreA += weight
-                    } else {
-                      teamB.push(entry)
-                      scoreB += weight
-                    }
+                  for (const role of ['GK', 'DEF', 'MID', 'FWD']) {
+                    const group = (byRole[role] || []).sort(
+                      (a, b) => (b.player?.reliability || 50) - (a.player?.reliability || 50),
+                    )
+                    group.forEach((entry, index) => {
+                      const weight = entry.player?.reliability || 50
+                      // Alternate within a role, but steer toward the weaker side.
+                      if (index % 2 === 0 && scoreA <= scoreB + weight) {
+                        teamA.push(entry)
+                        scoreA += weight
+                      } else if (index % 2 !== 0 && scoreB < scoreA + weight) {
+                        teamB.push(entry)
+                        scoreB += weight
+                      } else if (scoreA <= scoreB) {
+                        teamA.push(entry)
+                        scoreA += weight
+                      } else {
+                        teamB.push(entry)
+                        scoreB += weight
+                      }
+                    })
                   }
                   const namesA = teamA.map((e) => e.player?.name?.split(' ')[0] || 'Player').join(', ')
                   const namesB = teamB.map((e) => e.player?.name?.split(' ')[0] || 'Player').join(', ')

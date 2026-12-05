@@ -135,19 +135,6 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
                       {pendingOut && (
                         <span className="text-[9px] font-semibold text-amber-300">Pending</span>
                       )}
-                      {isFriend && (
-                        <button
-                          onClick={() => {
-                            app.ensureDm(player.id)
-                            onOpenDm(player.id)
-                          }}
-                          className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06] text-white/70"
-                          aria-label="Chat"
-                        >
-                          <MessageCircle size={14} />
-                        </button>
-                      )}
-                      {/* always allow chat */}
                       <button
                         onClick={() => {
                           app.ensureDm(player.id)
