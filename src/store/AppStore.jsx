@@ -510,6 +510,15 @@ export function AppProvider({ children }) {
     clearLocal()
   }, [clearLocal])
 
+  const deleteAccount = useCallback(async () => {
+    try {
+      await api.deleteAccount()
+    } catch {
+      /* clear the local session even if the server is unreachable */
+    }
+    clearLocal()
+  }, [clearLocal])
+
   const updateProfile = useCallback(async (profile) => {
     const data = await api.updateProfile(profile)
     if (data?.state) dispatch({ type: 'HYDRATE', payload: data.state })
@@ -570,6 +579,7 @@ export function AppProvider({ children }) {
       requestPasswordReset,
       resetPassword,
       logout,
+      deleteAccount,
       updateProfile,
       changePassword,
       startEmailChange,
@@ -601,6 +611,10 @@ export function AppProvider({ children }) {
           matchId,
           patch,
         }),
+      deleteMatch: async (matchId) => {
+        await api.deleteMatch(matchId)
+        await refresh()
+      },
       sendLobbyMessage: (matchId, text, quick) =>
         send(`/matches/${encodeURIComponent(matchId)}/messages`, { text, quick }, {
           type: 'SEND_LOBBY_MESSAGE',
@@ -689,6 +703,7 @@ export function AppProvider({ children }) {
     requestPasswordReset,
     resetPassword,
     logout,
+    deleteAccount,
     updateProfile,
     changePassword,
     startEmailChange,

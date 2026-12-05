@@ -428,6 +428,15 @@ const routes = [
     },
   ],
   [
+    'POST',
+    /^\/api\/auth\/delete$/,
+    async (req, res, match, { playerId }) => {
+      await store.deleteAccount(playerId)
+      await auth.destroySession(sessionToken(req))
+      sendJson(res, 200, { ok: true })
+    },
+  ],
+  [
     'GET',
     /^\/api\/bootstrap$/,
     async (req, res, match, { playerId }) => {
@@ -457,6 +466,14 @@ const routes = [
     /^\/api\/matches\/([\w-]+)\/edit$/,
     async (req, res, match, { body, playerId }) => {
       const state = await store.updateMatch(playerId, match[1], body)
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/matches\/([\w-]+)\/delete$/,
+    async (req, res, match, { playerId }) => {
+      const state = await store.deleteMatch(playerId, match[1])
       sendJson(res, 200, { state })
     },
   ],

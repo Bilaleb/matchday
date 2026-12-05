@@ -52,6 +52,9 @@ export const api = {
   confirmEmailChange: (payload) =>
     request('/auth/email/verify', { method: 'POST', body: payload }),
   updateProfile: (profile) => request('/profile', { method: 'PATCH', body: profile }),
+  deleteMatch: (matchId) =>
+    request(`/matches/${encodeURIComponent(matchId)}/delete`, { method: 'POST', body: {} }),
+  deleteAccount: () => request('/auth/delete', { method: 'POST', body: {} }),
   createMatch: (match) => request('/matches', { method: 'POST', body: match }),
   joinMatch: (matchId, role) =>
     request(`/matches/${encodeURIComponent(matchId)}/join`, { method: 'POST', body: { role } }),

@@ -884,6 +884,70 @@ export async function updateMatch(playerId, matchId, input = {}) {
   return bootstrap(playerId)
 }
 
+async function deleteMatchRows(matchId) {
+  await run('DELETE FROM squad WHERE match_id = ?', matchId)
+  await run('DELETE FROM poll_votes WHERE match_id = ?', matchId)
+  await run('DELETE FROM lobby_messages WHERE match_id = ?', matchId)
+  await run('DELETE FROM unread WHERE kind = ? AND ref_id = ?', 'lobby', matchId)
+  await run('DELETE FROM waitlist WHERE match_id = ?', matchId)
+  await run('DELETE FROM feedback WHERE match_id = ?', matchId)
+  await run('DELETE FROM matches WHERE id = ?', matchId)
+}
+
+export async function deleteMatch(playerId, matchId) {
+  const match = await getMatch(matchId)
+  if (match.host_id !== playerId) throw new HttpError(403, 'Only the host can delete this match')
+  await deleteMatchRows(matchId)
+  return bootstrap(playerId)
+}
+
+export async function deleteAccount(playerId) {
+  const hosted = await all('SELECT id FROM matches WHERE host_id = ?', playerId)
+  for (const match of hosted) await deleteMatchRows(match.id)
+
+  // Remove this player from other matches' squads and waitlists.
+  await run('DELETE FROM squad WHERE player_id = ?', playerId)
+  await run('DELETE FROM poll_votes WHERE player_id = ?', playerId)
+  await run('DELETE FROM waitlist WHERE player_id = ?', playerId)
+  await run('DELETE FROM feedback WHERE from_player_id = ? OR to_player_id = ?', playerId, playerId)
+
+  // Direct messages and channels.
+  const threads = await all('SELECT id FROM dm_threads WHERE a_id = ? OR b_id = ?', playerId, playerId)
+  for (const thread of threads) {
+    await run('DELETE FROM dm_messages WHERE thread_id = ?', thread.id)
+  }
+  await run('DELETE FROM dm_threads WHERE a_id = ? OR b_id = ?', playerId, playerId)
+  await run('DELETE FROM channel_messages WHERE author_id = ?', playerId)
+  await run('DELETE FROM lobby_messages WHERE author_id = ?', playerId)
+
+  // History and MVP voting.
+  const histories = await all('SELECT id FROM history WHERE owner_id = ?', playerId)
+  for (const history of histories) {
+    await run('DELETE FROM history_candidates WHERE history_id = ?', history.id)
+    await run('DELETE FROM history_votes WHERE history_id = ?', history.id)
+  }
+  await run('DELETE FROM history WHERE owner_id = ?', playerId)
+  await run('DELETE FROM history_votes WHERE voter_id = ? OR candidate_id = ?', playerId, playerId)
+  await run('DELETE FROM history_candidates WHERE player_id = ?', playerId)
+
+  // Invites and reports.
+  await run('DELETE FROM invites WHERE from_id = ? OR to_id = ?', playerId, playerId)
+  await run('DELETE FROM reports WHERE reporter_id = ? OR target_id = ?', playerId, playerId)
+
+  // Unread and notifications.
+  await run('DELETE FROM unread WHERE player_id = ?', playerId)
+  await run('DELETE FROM notifications WHERE player_id = ?', playerId)
+  await run('DELETE FROM push_subscriptions WHERE player_id = ?', playerId)
+
+  // Auth-related rows.
+  await run('DELETE FROM email_changes WHERE player_id = ?', playerId)
+  await run('DELETE FROM password_resets WHERE player_id = ?', playerId)
+  await run('DELETE FROM sessions WHERE player_id = ?', playerId)
+
+  await run('DELETE FROM players WHERE id = ?', playerId)
+  return { ok: true }
+}
+
 export async function joinWaitlist(playerId, matchId) {
   await getMatch(matchId)
   const member = await get('SELECT 1 AS ok FROM squad WHERE match_id = ? AND player_id = ?', matchId, playerId)

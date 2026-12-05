@@ -10,6 +10,7 @@ import {
   MapPin,
   Navigation,
   Pencil,
+  Trash2,
   Send,
   Share2,
   Shield,
@@ -687,13 +688,32 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
         onClose={() => setEditOpen(false)}
         title="Edit this lobby"
         footer={
-          <button
-            type="submit"
-            form="edit-match-form"
-            className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3.5 text-[13px] font-bold text-[#04130d]"
-          >
-            Save changes
-          </button>
+          <div className="space-y-2">
+            <button
+              type="submit"
+              form="edit-match-form"
+              className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3.5 text-[13px] font-bold text-[#04130d]"
+            >
+              Save changes
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                if (!window.confirm('Delete this match and its lobby? This cannot be undone.')) return
+                try {
+                  await app.deleteMatch(match.id)
+                  setEditOpen(false)
+                  app.showToast('Match deleted')
+                  onBack?.()
+                } catch (failure) {
+                  app.showToast(failure?.message || 'Could not delete the match')
+                }
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 py-3 text-[12px] font-bold text-rose-200"
+            >
+              <Trash2 size={14} /> Delete match
+            </button>
+          </div>
         }
       >
         {edit && (

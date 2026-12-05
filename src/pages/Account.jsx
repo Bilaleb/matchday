@@ -16,6 +16,7 @@ import {
   Shield,
   Smartphone,
   Star,
+  Trash2,
   Trophy,
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
@@ -121,6 +122,10 @@ export function Account({ onBack }) {
   const [emailError, setEmailError] = useState('')
   const [emailNotice, setEmailNotice] = useState('')
   const [emailForm, setEmailForm] = useState({ email: '', password: '', code: '', step: 'email' })
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteSaving, setDeleteSaving] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+  const [deleteConfirm, setDeleteConfirm] = useState('')
   const [form, setForm] = useState({
     name: '',
     position: 'MID',
@@ -500,6 +505,25 @@ export function Account({ onBack }) {
             </span>
             <ChevronRight size={14} className="text-white/25" />
           </button>
+          <button
+            onClick={() => {
+              setDeleteConfirm('')
+              setDeleteError('')
+              setDeleteOpen(true)
+            }}
+            className="flex w-full items-center gap-3 p-3.5 text-left transition hover:bg-white/[0.03]"
+          >
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-rose-500/10 text-rose-300/80">
+              <Trash2 size={14} />
+            </span>
+            <span className="flex-1">
+              <span className="block text-[12px] font-semibold text-white">Delete account</span>
+              <span className="block text-[10px] text-white/40">
+                Permanently remove your account and data
+              </span>
+            </span>
+            <ChevronRight size={14} className="text-white/25" />
+          </button>
         </div>
         <p className="mt-3 px-1 text-center text-[9px] leading-relaxed text-white/25">
           Signed in as {me.username ? `@${me.username}` : me.name}. Your matches, joins and messages
@@ -777,6 +801,52 @@ export function Account({ onBack }) {
             </button>
           </form>
         )}
+      </Modal>
+
+      <Modal open={deleteOpen} onClose={() => setDeleteOpen(false)} title="Delete account">
+        <div className="space-y-3">
+          <p className="text-[11.5px] leading-relaxed text-white/70">
+            This permanently deletes your account, matches you host, and all associated data.
+            This cannot be undone.
+          </p>
+          <label className="block">
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+              Type DELETE to confirm
+            </span>
+            <input
+              value={deleteConfirm}
+              onChange={(event) => setDeleteConfirm(event.target.value)}
+              className={fieldClass}
+              placeholder="DELETE"
+            />
+          </label>
+          {deleteError && (
+            <p className="rounded-xl border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+              {deleteError}
+            </p>
+          )}
+          <button
+            disabled={deleteSaving || deleteConfirm !== 'DELETE'}
+            onClick={async () => {
+              if (deleteConfirm !== 'DELETE') return
+              setDeleteSaving(true)
+              setDeleteError('')
+              try {
+                await app.deleteAccount()
+                app.showToast('Account deleted')
+                setDeleteOpen(false)
+                onBack?.()
+              } catch (failure) {
+                setDeleteError(failure?.message || 'Could not delete your account')
+              } finally {
+                setDeleteSaving(false)
+              }
+            }}
+            className="w-full rounded-xl bg-rose-500 py-3 text-[12px] font-bold text-white disabled:opacity-50"
+          >
+            {deleteSaving ? 'Deleting…' : 'Delete my account'}
+          </button>
+        </div>
       </Modal>
     </div>
   )
