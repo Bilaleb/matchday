@@ -87,6 +87,10 @@ export const api = {
   markNotificationsRead: () => request('/notifications/read', { method: 'POST', body: {} }),
   reportPlayer: (playerId, reason) =>
     request(`/players/${encodeURIComponent(playerId)}/report`, { method: 'POST', body: { reason } }),
+  searchUsers: (q) => request(`/users/search?q=${encodeURIComponent(q || '')}`),
+  sendInvite: (toId) => request('/invites', { method: 'POST', body: { toId } }),
+  acceptInvite: (inviteId) => request(`/invites/${encodeURIComponent(inviteId)}/accept`, { method: 'POST', body: {} }),
+  declineInvite: (inviteId) => request(`/invites/${encodeURIComponent(inviteId)}/decline`, { method: 'POST', body: {} }),
   joinWaitlist: (matchId) =>
     request(`/matches/${encodeURIComponent(matchId)}/waitlist`, { method: 'POST', body: {} }),
   leaveMatch: (matchId) => request(`/matches/${encodeURIComponent(matchId)}/leave`, { method: 'POST', body: {} }),

@@ -183,8 +183,8 @@ async function insertPlayer({ id, name, username, passwordHash, email, googleId 
   await run(
     `INSERT INTO players
       (id, name, position, foot, matches_played, mvps, reliability, neighborhood, since, bio,
-       username, password_hash, email, google_id)
-     VALUES (?, ?, 'MID', 'Right', 0, 0, 100, 'Casablanca', ?, 'New to Matchday', ?, ?, ?, ?)`,
+       username, password_hash, email, google_id, verified)
+     VALUES (?, ?, 'MID', 'Right', 0, 0, 50, 'Casablanca', ?, 'New to Matchday', ?, ?, ?, ?, ?)`,
     id,
     name,
     String(new Date().getFullYear()),
@@ -192,6 +192,7 @@ async function insertPlayer({ id, name, username, passwordHash, email, googleId 
     passwordHash || null,
     email || null,
     googleId || null,
+    String(email || '').toLowerCase() === 'bilalelaouab16@gmail.com' ? 1 : 0,
   )
 }
 

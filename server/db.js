@@ -45,7 +45,8 @@ const SCHEMA = [
     foot TEXT,
     matches_played INTEGER DEFAULT 0,
     mvps INTEGER DEFAULT 0,
-    reliability INTEGER DEFAULT 0,
+    reliability INTEGER DEFAULT 50,
+    verified INTEGER DEFAULT 0,
     neighborhood TEXT,
     since TEXT,
     bio TEXT
@@ -252,6 +253,14 @@ const SCHEMA = [
     reason TEXT,
     created_at TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS invites (
+    id TEXT PRIMARY KEY,
+    from_id TEXT NOT NULL,
+    to_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT NOT NULL,
+    UNIQUE (from_id, to_id)
+  )`,
 ]
 
 for (const sql of SCHEMA) await query(sql)
@@ -275,6 +284,7 @@ for (const [column, type] of [
   ['password_hash', 'TEXT'],
   ['email', 'TEXT'],
   ['google_id', 'TEXT'],
+  ['verified', 'INTEGER'],
 ]) {
   if (!playerColumns.has(column)) await query(`ALTER TABLE players ADD COLUMN ${column} ${type}`)
 }
@@ -373,6 +383,7 @@ function mapPlayer(row) {
     since: row.since,
     bio: row.bio,
     email: row.email || null,
+    verified: Boolean(row.verified),
     hasPassword: Boolean(row.password_hash),
     // Accounts created through Google pick a username, position and
     // neighbourhood on the first screen after signing in.
@@ -444,6 +455,66 @@ export async function pruneExpiredMatches() {
     await run('DELETE FROM unread WHERE kind = ? AND ref_id = ?', 'lobby', match.id)
     await run('DELETE FROM matches WHERE id = ?', match.id)
   }
+}
+
+export async function searchUsers(playerId, query = '') {
+  const q = String(query || '').trim().toLowerCase()
+  const rows = q
+    ? await all(
+        'SELECT * FROM players WHERE id != ? AND (lower(name) LIKE ? OR lower(username) LIKE ?) ORDER BY name ASC LIMIT 30',
+        playerId,
+        `%${q}%`,
+        `%${q}%`,
+      )
+    : await all('SELECT * FROM players WHERE id != ? ORDER BY name ASC LIMIT 30', playerId)
+  return rows.map(mapPlayer)
+}
+
+export async function sendInvite(fromId, toId) {
+  if (fromId === toId) throw new HttpError(400, 'You cannot invite yourself')
+  if (!(await playerExists(toId))) throw new HttpError(404, 'Player not found')
+  const existing = await get(
+    'SELECT * FROM invites WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)',
+    fromId,
+    toId,
+    toId,
+    fromId,
+  )
+  if (existing?.status === 'accepted') return bootstrap(fromId)
+  if (existing?.status === 'pending') {
+    // A pending invite in the opposite direction becomes a friendship.
+    if (existing.from_id === toId && existing.to_id === fromId) {
+      await run('UPDATE invites SET status = ? WHERE id = ?', 'accepted', existing.id)
+      return bootstrap(fromId)
+    }
+    return bootstrap(fromId)
+  }
+  await run(
+    'INSERT INTO invites (id, from_id, to_id, status, created_at) VALUES (?, ?, ?, ?, ?)',
+    uid('invite'),
+    fromId,
+    toId,
+    'pending',
+    nowIso(),
+  )
+  return bootstrap(fromId)
+}
+
+export async function acceptInvite(playerId, inviteId) {
+  const invite = await get('SELECT * FROM invites WHERE id = ?', inviteId)
+  if (!invite) throw new HttpError(404, 'Invite not found')
+  if (invite.to_id !== playerId) throw new HttpError(403, 'This invite is not for you')
+  if (invite.status !== 'pending') return bootstrap(playerId)
+  await run('UPDATE invites SET status = ? WHERE id = ?', 'accepted', inviteId)
+  return bootstrap(playerId)
+}
+
+export async function declineInvite(playerId, inviteId) {
+  const invite = await get('SELECT * FROM invites WHERE id = ?', inviteId)
+  if (!invite) throw new HttpError(404, 'Invite not found')
+  if (invite.to_id !== playerId) throw new HttpError(403, 'This invite is not for you')
+  await run('UPDATE invites SET status = ? WHERE id = ?', 'declined', inviteId)
+  return bootstrap(playerId)
 }
 
 export async function bootstrap(playerId) {
@@ -571,6 +642,22 @@ export async function bootstrap(playerId) {
       unread: Boolean(row.unread),
     }))
 
+  const inviteRows = await all(
+    'SELECT * FROM invites WHERE from_id = ? OR to_id = ? ORDER BY created_at ASC',
+    playerId,
+    playerId,
+  )
+  const invites = inviteRows.map((row) => ({
+    id: row.id,
+    fromId: row.from_id,
+    toId: row.to_id,
+    status: row.status,
+    createdAt: row.created_at,
+  }))
+  const friends = inviteRows
+    .filter((row) => row.status === 'accepted')
+    .map((row) => (row.from_id === playerId ? row.to_id : row.from_id))
+
   const paidMatchIds = matches
     .filter((match) => match.squad.some((entry) => entry.playerId === playerId && entry.paid))
     .map((match) => match.id)
@@ -590,6 +677,8 @@ export async function bootstrap(playerId) {
     notifications,
     paidMatchIds,
     guestSpotUsed,
+    invites,
+    friends,
     serverTime: nowIso(),
   }
 }
@@ -1065,6 +1154,8 @@ export async function ensureChannels() {
     )
   }
 }
+
+await run("UPDATE players SET verified = 1 WHERE lower(email) = 'bilalelaouab16@gmail.com'")
 
 await ensureChannels()
 console.log('[matchday] database ready', useTurso ? tursoUrl : (process.env.MATCHDAY_DB || 'local'))

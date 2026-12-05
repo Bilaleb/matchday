@@ -614,6 +614,39 @@ const routes = [
   ],
   [
     'GET',
+    /^\/api\/users\/search$/,
+    async (req, res, match, { playerId, url }) => {
+      const q = url.searchParams.get('q') || ''
+      const users = await store.searchUsers(playerId, q)
+      sendJson(res, 200, { users })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/invites$/,
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.sendInvite(playerId, body?.toId)
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/invites\/([\w-]+)\/accept$/,
+    async (req, res, match, { playerId }) => {
+      const state = await store.acceptInvite(playerId, match[1])
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/invites\/([\w-]+)\/decline$/,
+    async (req, res, match, { playerId }) => {
+      const state = await store.declineInvite(playerId, match[1])
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'GET',
     /^\/api\/events$/,
     async (req, res) => {
       res.writeHead(200, {

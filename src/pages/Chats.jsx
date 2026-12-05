@@ -1,4 +1,4 @@
-import { ArrowLeft, Flag, Hash, ChevronRight, MessageCircle, Radio, Send, Users } from 'lucide-react'
+import { ArrowLeft, Flag, Hash, ChevronRight, MessageCircle, Radio, Send, Users, Search, UserPlus, Check, X, Star } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../store/AppStore'
 import { Avatar, Badge, EmptyState } from '../components/ui'
@@ -6,6 +6,8 @@ import { dayLabel, kickoffCountdown, nowTime, timeLabel } from '../lib/utils'
 
 export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
   const app = useApp()
+  const [query, setQuery] = useState('')
+  const [term, setTerm] = useState('')
   const myLobbies = app.matches
     .filter((match) => match.squad.some((entry) => entry.playerId === app.me.id))
     .sort((a, b) => new Date(a.kickoff) - new Date(b.kickoff))
@@ -31,6 +33,146 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
           Squad talk, subs and side-pitch gossip in one place.
         </p>
       </header>
+
+      <section className="mb-5">
+        <div className="mb-2 flex items-center justify-between px-1">
+          <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">
+            Find players
+          </h2>
+          <span className="text-[10px] text-white/30">search & invite</span>
+        </div>
+        <div className="glass rounded-2xl p-3">
+          <div className="flex gap-2">
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search by name or username"
+              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-[12px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
+            />
+            <button
+              onClick={() => setTerm(query.trim())}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500 text-[#04130d]"
+              aria-label="Search users"
+            >
+              <Search size={15} />
+            </button>
+          </div>
+
+          {(app.invites || []).filter((i) => i.toId === app.me.id && i.status === 'pending').length > 0 && (
+            <div className="mt-3 space-y-2">
+              <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-amber-300/90">
+                Pending invites
+              </p>
+              {(app.invites || [])
+                .filter((i) => i.toId === app.me.id && i.status === 'pending')
+                .map((invite) => {
+                  const player = app.playerById(invite.fromId)
+                  return (
+                    <div key={invite.id} className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.03] p-2.5">
+                      <Avatar player={player} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[12px] font-semibold text-white">
+                          {player?.name}
+                          {player?.verified && <Star size={11} className="ml-1 inline text-emerald-400 fill-emerald-400" />}
+                        </p>
+                        <p className="text-[9.5px] text-white/40">@{player?.username}</p>
+                      </div>
+                      <button
+                        onClick={() => app.acceptInvite(invite.id)}
+                        className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/20 text-emerald-300"
+                        aria-label="Accept invite"
+                      >
+                        <Check size={14} />
+                      </button>
+                      <button
+                        onClick={() => app.declineInvite(invite.id)}
+                        className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06] text-white/50"
+                        aria-label="Decline invite"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  )
+                })}
+            </div>
+          )}
+
+          {term && (
+            <div className="mt-3 space-y-2">
+              {app.players
+                .filter(
+                  (p) =>
+                    p.id !== app.me.id &&
+                    (p.name.toLowerCase().includes(term.toLowerCase()) ||
+                      (p.username || '').toLowerCase().includes(term.toLowerCase())),
+                )
+                .map((player) => {
+                  const isFriend = (app.friends || []).includes(player.id)
+                  const pendingOut = (app.invites || []).some(
+                    (i) => i.fromId === app.me.id && i.toId === player.id && i.status === 'pending',
+                  )
+                  return (
+                    <div key={player.id} className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.03] p-2.5">
+                      <Avatar player={player} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[12px] font-semibold text-white">
+                          {player.name}
+                          {player.verified && <Star size={11} className="ml-1 inline text-emerald-400 fill-emerald-400" />}
+                        </p>
+                        <p className="text-[9.5px] text-white/40">
+                          @{player.username} · {player.reliability}% reliability
+                        </p>
+                      </div>
+                      {!isFriend && !pendingOut && (
+                        <button
+                          onClick={() => app.sendInvite(player.id)}
+                          className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/20 text-emerald-300"
+                          aria-label="Send invite"
+                        >
+                          <UserPlus size={14} />
+                        </button>
+                      )}
+                      {pendingOut && (
+                        <span className="text-[9px] font-semibold text-amber-300">Pending</span>
+                      )}
+                      {isFriend && (
+                        <button
+                          onClick={() => {
+                            app.ensureDm(player.id)
+                            onOpenDm(player.id)
+                          }}
+                          className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06] text-white/70"
+                          aria-label="Chat"
+                        >
+                          <MessageCircle size={14} />
+                        </button>
+                      )}
+                      {/* always allow chat */}
+                      <button
+                        onClick={() => {
+                          app.ensureDm(player.id)
+                          onOpenDm(player.id)
+                        }}
+                        className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06] text-white/70"
+                        aria-label="Chat"
+                      >
+                        <MessageCircle size={14} />
+                      </button>
+                    </div>
+                  )
+                })}
+              {app.players.filter(
+                (p) =>
+                  p.id !== app.me.id &&
+                  (p.name.toLowerCase().includes(term.toLowerCase()) ||
+                    (p.username || '').toLowerCase().includes(term.toLowerCase())),
+              ).length === 0 && (
+                <p className="py-2 text-center text-[11px] text-white/40">No players found</p>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
 
       <section className="mb-5">
         <div className="mb-2 flex items-center justify-between px-1">
@@ -154,7 +296,10 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
                   <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0B0F19] bg-emerald-400" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[12.5px] font-semibold text-white">{player?.name}</p>
+                  <p className="truncate text-[12.5px] font-semibold text-white">
+                    {player?.name}
+                    {player?.verified && <Star size={11} className="ml-1 inline text-emerald-400 fill-emerald-400" />}
+                  </p>
                   <p className="mt-0.5 truncate text-[10.5px] text-white/45">
                     {last?.authorId === app.me.id ? 'You: ' : ''}
                     {last?.text}
@@ -250,7 +395,10 @@ export function ChatRoom({ kind, id, onBack }) {
           <>
             <Avatar player={player} size="sm" />
             <div className="min-w-0 flex-1">
-              <p className="truncate font-display text-[14px] font-semibold text-white">{player?.name}</p>
+              <p className="truncate font-display text-[14px] font-semibold text-white">
+                {player?.name}
+                {player?.verified && <Star size={12} className="ml-1 inline text-emerald-400 fill-emerald-400" />}
+              </p>
               <p className="text-[10px] text-white/40">
                 {player?.position} · {player?.reliability}% reliability
               </p>

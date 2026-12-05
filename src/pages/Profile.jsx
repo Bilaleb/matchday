@@ -14,6 +14,7 @@ import {
   Pencil,
   Shield,
   Smartphone,
+  Star,
   Trophy,
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
@@ -312,6 +313,7 @@ export function Profile() {
           <div className="min-w-0">
             <h2 className="font-display text-[22px] font-extrabold leading-tight tracking-tight text-white">
               {me.name}
+              {me.verified && <Star size={16} className="ml-1.5 inline text-emerald-400 fill-emerald-400" />}
             </h2>
             <p className="mt-1 flex items-center gap-1 text-[10.5px] text-white/50">
               <MapPin size={10} className="text-emerald-300/80" /> {me.neighborhood}

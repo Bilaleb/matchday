@@ -656,6 +656,12 @@ export function AppProvider({ children }) {
         send('/notifications/read', {}, { type: 'MARK_NOTIFICATIONS_READ' }),
       reportPlayer: (playerId, reason) =>
         send(`/players/${encodeURIComponent(playerId)}/report`, { reason }),
+      sendInvite: (playerId) =>
+        send(`/invites`, { toId: playerId }),
+      acceptInvite: (inviteId) =>
+        send(`/invites/${encodeURIComponent(inviteId)}/accept`, {}),
+      declineInvite: (inviteId) =>
+        send(`/invites/${encodeURIComponent(inviteId)}/decline`, {}),
       joinWaitlist: (matchId) => send(`/matches/${encodeURIComponent(matchId)}/waitlist`, {}),
       leaveMatch: (matchId) => send(`/matches/${encodeURIComponent(matchId)}/leave`, {}),
       markNoShow: (matchId, playerId) =>
