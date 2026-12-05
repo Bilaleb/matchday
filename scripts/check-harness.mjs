@@ -73,7 +73,7 @@ export async function startTestServer() {
     removeDb()
   }
 
-  return { origin, dbPath, call, close }
+  return { origin, dbPath, call, close, store }
 }
 
 export function useChecks() {
