@@ -554,6 +554,61 @@ export async function createMatch(playerId, input) {
   return bootstrap(playerId)
 }
 
+// The host can fix the details of a published match from the lobby without
+// cancelling it or losing the players who already joined.
+export async function updateMatch(playerId, matchId, input = {}) {
+  const match = await getMatch(matchId)
+  if (match.host_id !== playerId) throw new HttpError(403, 'Only the host can edit this match')
+
+  const updates = []
+  const values = []
+
+  if (input.venue !== undefined) {
+    const venue = String(input.venue || '').trim()
+    if (!venue || venue.length > 120) throw new HttpError(400, 'Venue must be 1-120 characters')
+    updates.push('venue = ?')
+    values.push(venue)
+  }
+  if (input.neighborhood !== undefined) {
+    const neighborhood = String(input.neighborhood || '').trim()
+    if (!neighborhood || neighborhood.length > 120) {
+      throw new HttpError(400, 'Neighborhood must be 1-120 characters')
+    }
+    updates.push('neighborhood = ?')
+    values.push(neighborhood)
+  }
+  if (input.kickoff !== undefined) {
+    const kickoff = new Date(input.kickoff)
+    if (Number.isNaN(kickoff.getTime())) throw new HttpError(400, 'Kickoff time is invalid')
+    updates.push('kickoff = ?')
+    values.push(kickoff.toISOString())
+  }
+  if (input.duration !== undefined) {
+    updates.push('duration = ?')
+    values.push([60, 90].includes(Number(input.duration)) ? Number(input.duration) : 90)
+  }
+  if (input.fieldPrice !== undefined) {
+    const fieldPrice = Number(input.fieldPrice)
+    updates.push('field_price = ?')
+    values.push(
+      Number.isFinite(fieldPrice) && fieldPrice > 0 ? Math.min(100000, Math.round(fieldPrice)) : null,
+    )
+  }
+  if (input.price !== undefined) {
+    updates.push('price = ?')
+    values.push(Math.min(1000, Math.max(0, Number(input.price) || 0)))
+  }
+  if (input.skill !== undefined && ['Casual', 'Balanced', 'Competitive'].includes(input.skill)) {
+    updates.push('skill = ?')
+    values.push(input.skill)
+  }
+
+  if (!updates.length) return bootstrap(playerId)
+  await run(`UPDATE matches SET ${updates.join(', ')} WHERE id = ?`, ...values, matchId)
+  await addLobbyMessage(matchId, null, 'The host updated the match details', { system: true })
+  return bootstrap(playerId)
+}
+
 export async function joinMatch(playerId, matchId, role) {
   const match = await getMatch(matchId)
   const existing = await get('SELECT 1 AS ok FROM squad WHERE match_id = ? AND player_id = ?', matchId,
@@ -565,6 +620,10 @@ export async function joinMatch(playerId, matchId, role) {
 
   const me = await get('SELECT * FROM players WHERE id = ?', playerId)
   const chosenRole = ['GK', 'DEF', 'MID', 'FWD'].includes(role) ? role : me.position
+  if (chosenRole === 'GK') {
+    const keeper = await get("SELECT 1 AS ok FROM squad WHERE match_id = ? AND role = 'GK'", matchId)
+    if (keeper) throw new HttpError(409, 'The goalkeeper spot is already taken')
+  }
   await run(
     'INSERT INTO squad (match_id, player_id, role, paid, joined_at, added_by) VALUES (?, ?, ?, 0, ?, ?)',
     matchId, playerId, chosenRole, nowIso(), playerId,
@@ -602,6 +661,11 @@ export async function addGuestSpot(playerId, matchId, input = {}) {
 
   const me = await get('SELECT * FROM players WHERE id = ?', playerId)
   const role = ['GK', 'DEF', 'MID', 'FWD'].includes(input.role) ? input.role : 'MID'
+  // There is exactly one goalkeeper place in a lineup.
+  if (role === 'GK') {
+    const keeper = await get("SELECT 1 AS ok FROM squad WHERE match_id = ? AND role = 'GK'", matchId)
+    if (keeper) throw new HttpError(409, 'The goalkeeper spot is already taken')
+  }
   await run(
     `INSERT INTO squad (match_id, player_id, role, paid, joined_at, guest_name, added_by)
      VALUES (?, ?, ?, 1, ?, ?, ?)`,

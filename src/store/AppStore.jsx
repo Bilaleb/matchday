@@ -117,6 +117,14 @@ function reducer(state, action) {
     case 'CREATE_MATCH': {
       return { ...state, matches: [action.match, ...state.matches] }
     }
+    case 'UPDATE_MATCH': {
+      return {
+        ...state,
+        matches: state.matches.map((match) =>
+          match.id === action.matchId ? { ...match, ...action.patch } : match,
+        ),
+      }
+    }
     case 'SEND_LOBBY_MESSAGE': {
       return {
         ...state,
@@ -544,6 +552,12 @@ export function AppProvider({ children }) {
           role,
         }),
       createMatch: (match) => send('/matches', match, { type: 'CREATE_MATCH', match }),
+      updateMatch: (matchId, patch) =>
+        send(`/matches/${encodeURIComponent(matchId)}/edit`, patch, {
+          type: 'UPDATE_MATCH',
+          matchId,
+          patch,
+        }),
       sendLobbyMessage: (matchId, text, quick) =>
         send(`/matches/${encodeURIComponent(matchId)}/messages`, { text, quick }, {
           type: 'SEND_LOBBY_MESSAGE',

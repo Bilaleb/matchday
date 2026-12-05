@@ -5,11 +5,11 @@ import {
   Check,
   ChevronRight,
   Clock,
-  CreditCard,
   Crown,
   Lock,
   MapPin,
   Navigation,
+  Pencil,
   Send,
   Share2,
   Shield,
@@ -30,28 +30,55 @@ const QUICK_STATUSES = ['On my way', 'Bringing bibs', '5 mins late']
 const ROLES = ['GK', 'DEF', 'MID', 'FWD']
 const ROLE_Y = { GK: 87, DEF: 68, MID: 46, FWD: 24 }
 
-function MiniPitch({ entries, openSlots, maxPlayers, onSlotClick }) {
-  const rows = ROLES.map((role) => ({
-    role,
-    players: entries.filter((entry) => entry.role === role),
-  }))
+const splitShare = (total, players) =>
+  players > 0 ? Math.max(0, Math.round(Number(total) / players)) : 0
 
+const pad = (value) => String(value).padStart(2, '0')
+const toDateInput = (date) => {
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+  return local.toISOString().slice(0, 10)
+}
+const toTimeInput = (date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`
+
+// One goalkeeper per lineup; every other place is outfield.  This keeps a
+// 12-player lobby at 1 GK + 5 DEF + 4 MID + 2 FWD instead of two keepers.
+function slotPlan(maxPlayers) {
+  const total = Math.max(1, Number(maxPlayers) || 1)
+  const outfield = Math.max(0, total - 1)
+  const def = Math.ceil(outfield * 0.4)
+  const fwd = outfield >= 3 ? Math.max(1, Math.floor(outfield * 0.2)) : 0
+  const mid = Math.max(0, outfield - def - fwd)
+  return [
+    { role: 'GK', count: 1 },
+    { role: 'DEF', count: def },
+    { role: 'MID', count: mid },
+    { role: 'FWD', count: fwd },
+  ]
+}
+
+function openRoles(entries, maxPlayers) {
+  const counts = entries.reduce((acc, entry) => {
+    acc[entry.role] = (acc[entry.role] || 0) + 1
+    return acc
+  }, {})
+  return slotPlan(maxPlayers).flatMap(({ role, count }) =>
+    Array.from({ length: Math.max(0, count - (counts[role] || 0)) }, () => role),
+  )
+}
+
+function MiniPitch({ entries, maxPlayers, onSlotClick }) {
   const markers = []
-  let remaining = Math.min(openSlots, 6)
-  while (remaining > 0) {
-    const lightest = [...rows].sort((a, b) => a.players.length - b.players.length)[0]
-    lightest.players = [...lightest.players, { open: true, role: lightest.role }]
-    remaining -= 1
-  }
-
-  rows.forEach((row) => {
-    row.players.forEach((entry, index) => {
+  slotPlan(maxPlayers).forEach(({ role, count }) => {
+    const filled = entries.filter((entry) => entry.role === role)
+    const total = Math.max(count, filled.length)
+    for (let index = 0; index < total; index += 1) {
       markers.push({
-        ...entry,
-        x: ((index + 1) / (row.players.length + 1)) * 100,
-        y: ROLE_Y[row.role],
+        role,
+        entry: filled[index],
+        x: ((index + 1) / (total + 1)) * 100,
+        y: ROLE_Y[role],
       })
-    })
+    }
   })
 
   return (
@@ -68,9 +95,30 @@ function MiniPitch({ entries, openSlots, maxPlayers, onSlotClick }) {
       </div>
 
       {markers.map((marker, index) =>
-        marker.open ? (
+        marker.entry ? (
+          <div
+            key={marker.entry.playerId}
+            className="absolute z-10 -translate-x-1/2 -translate-y-1/2 anim-fade-in"
+            style={{ left: `${marker.x}%`, top: `${marker.y}%` }}
+          >
+            <div className="relative">
+              <Avatar
+                player={marker.entry.player}
+                size="sm"
+                ring={false}
+                className="ring-2 ring-black/30"
+              />
+              <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-[#04130d] px-1 text-[6.5px] font-bold tracking-wider text-emerald-300">
+                {marker.role}
+              </span>
+            </div>
+            <p className="mt-1.5 max-w-[52px] truncate text-center text-[7.5px] font-medium text-white/85">
+              {marker.entry.player.name.split(' ')[0]}
+            </p>
+          </div>
+        ) : (
           <button
-            key={`open-${index}`}
+            key={`open-${marker.role}-${index}`}
             onClick={() => onSlotClick(marker.role)}
             className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
             style={{ left: `${marker.x}%`, top: `${marker.y}%` }}
@@ -83,22 +131,6 @@ function MiniPitch({ entries, openSlots, maxPlayers, onSlotClick }) {
               {marker.role}
             </span>
           </button>
-        ) : (
-          <div
-            key={marker.playerId}
-            className="absolute z-10 -translate-x-1/2 -translate-y-1/2 anim-fade-in"
-            style={{ left: `${marker.x}%`, top: `${marker.y}%` }}
-          >
-            <div className="relative">
-              <Avatar player={marker.player} size="sm" ring={false} className="ring-2 ring-black/30" />
-              <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-[#04130d] px-1 text-[6.5px] font-bold tracking-wider text-emerald-300">
-                {marker.role}
-              </span>
-            </div>
-            <p className="mt-1.5 max-w-[52px] truncate text-center text-[7.5px] font-medium text-white/85">
-              {marker.player.name.split(' ')[0]}
-            </p>
-          </div>
         ),
       )}
     </div>
@@ -174,13 +206,12 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
   const app = useApp()
   const match = app.matches.find((m) => m.id === matchId)
   const [tab, setTab] = useState(initialTab)
-  const [payOpen, setPayOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
+  const [edit, setEdit] = useState(null)
   const [guestOpen, setGuestOpen] = useState(false)
   const [guestName, setGuestName] = useState('')
   const [guestRole, setGuestRole] = useState('MID')
   const [draft, setDraft] = useState('')
-  const [paying, setPaying] = useState(false)
-  const [card, setCard] = useState({ number: '4242 4242 4242 4242', expiry: '08/29', cvc: '123' })
   const chatEnd = useRef(null)
 
   const joined = match?.squad.some((entry) => entry.playerId === app.me.id)
@@ -191,6 +222,16 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
   const guestUsed =
     app.guestSpotUsed ||
     Boolean(match?.squad.some((entry) => entry.addedBy === app.me.id && entry.guestName))
+  const openRoleList = match ? openRoles(entries, match.maxPlayers) : []
+  const roleCounts = entries.reduce((acc, entry) => {
+    acc[entry.role] = (acc[entry.role] || 0) + 1
+    return acc
+  }, {})
+  const rolesLeft = match
+    ? slotPlan(match.maxPlayers)
+        .filter(({ role, count }) => (roleCounts[role] || 0) < count)
+        .map(({ role }) => role)
+    : []
 
   useEffect(() => {
     if (match) app.markLobbyRead(match.id)
@@ -225,10 +266,10 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
   }
 
   const handleJoin = (role) => {
-    app.joinMatch(match.id, role)
+    const nextRole = role || openRoleList[0] || app.me.position
+    app.joinMatch(match.id, nextRole)
     setTab('lineup')
-    app.showToast(`Spot added as ${role || app.me.position}`)
-    setTimeout(() => setPayOpen(true), 250)
+    app.showToast(`Spot added as ${nextRole}`)
   }
 
   const handleSend = (text, quick = false) => {
@@ -238,26 +279,58 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
     setDraft('')
   }
 
-  const handlePay = () => {
-    setPaying(true)
-    setTimeout(() => {
-      app.lockSpot(match.id)
-      setPaying(false)
-      setPayOpen(false)
-      app.showToast(`${money(match.price)} paid — your spot is locked`)
-    }, 900)
+  const confirmSpot = () => {
+    app.lockSpot(match.id)
+    app.showToast('Spot locked — pay your share at the pitch')
+  }
+
+  const openEdit = () => {
+    const kick = new Date(match.kickoff)
+    setEdit({
+      venue: match.venue,
+      neighborhood: match.neighborhood,
+      date: toDateInput(kick),
+      time: toTimeInput(kick),
+      duration: match.duration,
+      fieldPrice: match.fieldPrice ?? 0,
+      price: match.price,
+      skill: match.skill,
+    })
+    setEditOpen(true)
+  }
+
+  const saveEdit = (event) => {
+    event.preventDefault()
+    if (!edit) return
+    const kickoff = new Date(`${edit.date}T${edit.time || '20:00'}`)
+    if (!edit.venue.trim() || !edit.neighborhood.trim() || Number.isNaN(kickoff.getTime())) {
+      app.showToast('Add a venue, neighborhood and a valid kickoff')
+      return
+    }
+    app.updateMatch(match.id, {
+      venue: edit.venue.trim(),
+      neighborhood: edit.neighborhood.trim(),
+      kickoff: kickoff.toISOString(),
+      duration: edit.duration,
+      fieldPrice: edit.fieldPrice,
+      price: edit.price,
+      skill: edit.skill,
+    })
+    setEditOpen(false)
+    app.showToast('Lobby updated')
   }
 
   const handleAddGuest = (event) => {
     event.preventDefault()
     const name = guestName.trim()
     if (name.length < 2) return
-    app.addGuestSpot(match.id, name, guestRole)
+    const role = rolesLeft.includes(guestRole) ? guestRole : rolesLeft[0] || 'MID'
+    app.addGuestSpot(match.id, name, role)
     setGuestOpen(false)
     setGuestName('')
     setGuestRole('MID')
     setTab('lineup')
-    app.showToast(`${name} added — free guest spot`)
+    app.showToast(`${name} starts at ${role} — free guest spot`)
   }
 
   return (
@@ -279,6 +352,15 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
               <MapPin size={10} /> {match.neighborhood}, {match.city}
             </p>
           </div>
+          {match.hostId === app.me.id && (
+            <button
+              onClick={openEdit}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white transition active:bg-white/15"
+              aria-label="Edit match"
+            >
+              <Pencil size={15} />
+            </button>
+          )}
           <button
             onClick={handleShare}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white transition active:bg-white/15"
@@ -356,12 +438,7 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
 
       {tab === 'lineup' ? (
         <div className="anim-fade-in space-y-4">
-          <MiniPitch
-            entries={entries}
-            openSlots={openSlots}
-            maxPlayers={match.maxPlayers}
-            onSlotClick={handleJoin}
-          />
+          <MiniPitch entries={entries} maxPlayers={match.maxPlayers} onSlotClick={handleJoin} />
 
           <div className="glass rounded-2xl p-3.5">
             <div className="flex items-center justify-between">
@@ -409,33 +486,38 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
               </div>
             ))}
 
-            {Array.from({ length: Math.min(openSlots, 3) }).map((_, index) => (
+            {openRoleList.slice(0, 3).map((role, index) => (
               <button
-                key={`slot-${index}`}
-                onClick={() => handleJoin()}
+                key={`slot-${role}-${index}`}
+                onClick={() => handleJoin(role)}
                 className="flex w-full items-center gap-3 rounded-xl border border-dashed border-white/15 bg-white/[0.015] p-2.5 text-left transition hover:border-emerald-400/40 hover:bg-emerald-500/[0.06]"
               >
                 <span className="grid h-9 w-9 place-items-center rounded-full border border-dashed border-white/30 text-white/50">
                   +
                 </span>
                 <span className="flex-1">
-                  <span className="block text-[12.5px] font-semibold text-white/75">Open spot</span>
+                  <span className="block text-[12.5px] font-semibold text-white/75">
+                    {role} spot
+                  </span>
                   <span className="block text-[10px] text-white/40">
-                    Any position · {money(match.price)} per player
+                    {money(match.price)} per player
                   </span>
                 </span>
                 <ChevronRight size={14} className="text-white/35" />
               </button>
             ))}
-            {openSlots > 3 && (
+            {openRoleList.length > 3 && (
               <p className="pt-1 text-center text-[10px] text-white/35">
-                +{openSlots - 3} more open spots
+                +{openRoleList.length - 3} more open spots
               </p>
             )}
 
             {joined && openSlots > 0 && (
               <button
-                onClick={() => setGuestOpen(true)}
+                onClick={() => {
+                  setGuestRole(rolesLeft[0] || 'MID')
+                  setGuestOpen(true)
+                }}
                 disabled={guestUsed}
                 className={`flex w-full items-center gap-3 rounded-xl border p-2.5 text-left transition ${
                   guestUsed
@@ -485,25 +567,25 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
               <Share2 size={15} className="text-emerald-400" /> Share Invite Link
             </button>
 
-            {!joined ? (
-              <button
-                onClick={() => handleJoin()}
-                className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3.5 text-[13px] font-bold text-[#04130d] shadow-[0_10px_24px_-10px_rgba(16,185,129,0.9)]"
-              >
-                Join this match · {money(match.price)}
-              </button>
-            ) : paid ? (
-              <div className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 py-3.5 text-[12px] font-bold text-emerald-300">
-                <Lock size={14} /> Spot confirmed & locked
-              </div>
-            ) : (
-              <button
-                onClick={() => setPayOpen(true)}
-                className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3.5 text-[13px] font-bold text-[#04130d] shadow-[0_10px_24px_-10px_rgba(16,185,129,0.9)]"
-              >
-                Confirm & Lock Spot · {money(match.price)}
-              </button>
-            )}
+              {!joined ? (
+                <button
+                  onClick={() => handleJoin()}
+                  className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3.5 text-[13px] font-bold text-[#04130d] shadow-[0_10px_24px_-10px_rgba(16,185,129,0.9)]"
+                >
+                  Join this match · {money(match.price)}
+                </button>
+              ) : paid ? (
+                <div className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 py-3.5 text-[12px] font-bold text-emerald-300">
+                  <Lock size={14} /> Spot confirmed & locked
+                </div>
+              ) : (
+                <button
+                  onClick={confirmSpot}
+                  className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3.5 text-[13px] font-bold text-[#04130d] shadow-[0_10px_24px_-10px_rgba(16,185,129,0.9)]"
+                >
+                  Confirm my spot · {money(match.price)} at the pitch
+                </button>
+              )}
             <p className="px-1 text-center text-[9.5px] leading-relaxed text-white/30">
               Free cancellation up to 4h before kickoff. Invite code: <span className="text-white/50">{match.id.toUpperCase()}</span>
             </p>
@@ -608,84 +690,137 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
       )}
 
       <Modal
-        open={payOpen}
-        onClose={() => setPayOpen(false)}
-        title="Confirm & lock your spot"
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        title="Edit this lobby"
         footer={
-          <div className="space-y-2">
-            <button
-              onClick={handlePay}
-              disabled={paying}
-              className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3.5 text-[13px] font-bold text-[#04130d] disabled:opacity-60"
-            >
-              {paying ? 'Authorising…' : `Pay ${money(match.price)} & lock spot`}
-            </button>
-            <p className="text-center text-[9.5px] text-white/30">
-              Demo checkout — no real card is charged.
-            </p>
-          </div>
+          <button
+            type="submit"
+            form="edit-match-form"
+            className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3.5 text-[13px] font-bold text-[#04130d]"
+          >
+            Save changes
+          </button>
         }
       >
-        <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="text-white/50">Match</span>
-            <span className="font-semibold text-white">{match.venue}</span>
-          </div>
-          <div className="mt-1.5 flex items-center justify-between text-[11px]">
-            <span className="text-white/50">Kickoff</span>
-            <span className="font-semibold text-white">
-              {dayLabel(match.kickoff)} {timeLabel(match.kickoff)}
-            </span>
-          </div>
-          <div className="mt-1.5 flex items-center justify-between text-[11px]">
-            <span className="text-white/50">Your spot</span>
-            <span className="font-semibold text-white">
-              {match.squad.find((s) => s.playerId === app.me.id)?.role || app.me.position} · {match.format}
-            </span>
-          </div>
-          <div className="mt-1.5 flex items-center justify-between text-[11px]">
-            <span className="text-white/50">Field price</span>
-            <span className="font-semibold text-white">
-              {match.fieldPrice > 0 ? money(match.fieldPrice) : '—'}
-            </span>
-          </div>
-          <div className="mt-1.5 flex items-center justify-between text-[11px]">
-            <span className="text-white/50">Your share · {match.maxPlayers} players</span>
-            <span className="font-semibold text-white">{money(match.price)}</span>
-          </div>
-          <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2.5">
-            <span className="text-[11px] font-semibold text-white/70">You pay</span>
-            <span className="font-display text-lg font-bold text-emerald-300">{money(match.price)}</span>
-          </div>
-        </div>
-
-        <div className="mt-3 space-y-2">
-          <label className="block text-[10px] font-semibold uppercase tracking-wider text-white/40">
-            Card number
-          </label>
-          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5">
-            <CreditCard size={15} className="text-emerald-400" />
-            <input
-              value={card.number}
-              onChange={(event) => setCard({ ...card, number: event.target.value })}
-              className="w-full bg-transparent text-[12px] tracking-wider text-white focus:outline-none"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              value={card.expiry}
-              onChange={(event) => setCard({ ...card, expiry: event.target.value })}
-              className="rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-[12px] text-white focus:border-emerald-400/40 focus:outline-none"
-              aria-label="Expiry"
-            />
-            <input
-              value={card.cvc}
-              onChange={(event) => setCard({ ...card, cvc: event.target.value })}
-              className="rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-[12px] text-white focus:border-emerald-400/40 focus:outline-none"
-              aria-label="CVC"
-            />
-          </div>
-        </div>
+        {edit && (
+          <form id="edit-match-form" onSubmit={saveEdit} className="space-y-3">
+            <label className="block">
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+                Pitch / venue
+              </span>
+              <input
+                value={edit.venue}
+                onChange={(event) => setEdit({ ...edit, venue: event.target.value })}
+                maxLength={120}
+                className="w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-[12.5px] text-white focus:border-emerald-400/40 focus:outline-none"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+                Neighborhood
+              </span>
+              <input
+                value={edit.neighborhood}
+                onChange={(event) => setEdit({ ...edit, neighborhood: event.target.value })}
+                maxLength={120}
+                className="w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-[12.5px] text-white focus:border-emerald-400/40 focus:outline-none"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block">
+                <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+                  Day
+                </span>
+                <input
+                  type="date"
+                  value={edit.date}
+                  onChange={(event) => setEdit({ ...edit, date: event.target.value })}
+                  className="w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-[12px] text-white [color-scheme:dark] focus:border-emerald-400/40 focus:outline-none"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+                  Kickoff
+                </span>
+                <input
+                  type="time"
+                  value={edit.time}
+                  onChange={(event) => setEdit({ ...edit, time: event.target.value })}
+                  className="w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-[12px] text-white [color-scheme:dark] focus:border-emerald-400/40 focus:outline-none"
+                />
+              </label>
+            </div>
+            <div>
+              <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+                Duration
+              </span>
+              <div className="flex gap-1.5">
+                {[60, 90].map((option) => (
+                  <Pill
+                    key={option}
+                    active={edit.duration === option}
+                    onClick={() => setEdit({ ...edit, duration: option })}
+                  >
+                    {option} min
+                  </Pill>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block">
+                <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+                  Field price · MAD
+                </span>
+                <input
+                  type="number"
+                  min="0"
+                  value={edit.fieldPrice}
+                  onChange={(event) => {
+                    const fieldPrice = Number(event.target.value)
+                    setEdit({
+                      ...edit,
+                      fieldPrice,
+                      price: splitShare(fieldPrice, match.maxPlayers),
+                    })
+                  }}
+                  className="w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-[12.5px] text-white focus:border-emerald-400/40 focus:outline-none"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+                  Per player · MAD
+                </span>
+                <input
+                  type="number"
+                  min="0"
+                  value={edit.price}
+                  onChange={(event) => setEdit({ ...edit, price: Number(event.target.value) })}
+                  className="w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-[12.5px] text-white focus:border-emerald-400/40 focus:outline-none"
+                />
+              </label>
+            </div>
+            <div>
+              <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+                Level
+              </span>
+              <div className="flex gap-1.5">
+                {['Casual', 'Balanced', 'Competitive'].map((option) => (
+                  <Pill
+                    key={option}
+                    active={edit.skill === option}
+                    onClick={() => setEdit({ ...edit, skill: option })}
+                  >
+                    {option}
+                  </Pill>
+                ))}
+              </div>
+            </div>
+            <p className="text-[9.5px] leading-relaxed text-white/35">
+              Players already in the squad stay in the lobby. They see the update in chat.
+            </p>
+          </form>
+        )}
       </Modal>
 
       <Modal
@@ -726,15 +861,27 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
           </label>
           <div>
             <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-              Their position
+              Position in the starting lineup
             </span>
-            <div className="flex gap-1.5">
-              {ROLES.map((role) => (
-                <Pill key={role} active={guestRole === role} onClick={() => setGuestRole(role)}>
-                  {role}
-                </Pill>
-              ))}
+            <div className="flex flex-wrap gap-1.5">
+              {ROLES.map((role) => {
+                const taken = !rolesLeft.includes(role)
+                return (
+                  <Pill
+                    key={role}
+                    active={guestRole === role}
+                    disabled={taken}
+                    onClick={() => setGuestRole(role)}
+                  >
+                    {role}
+                    {taken ? ' taken' : ''}
+                  </Pill>
+                )
+              })}
             </div>
+            <p className="mt-1.5 text-[9.5px] text-white/35">
+              One goalkeeper per lineup — every other place is outfield.
+            </p>
           </div>
         </form>
       </Modal>

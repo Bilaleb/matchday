@@ -32,10 +32,14 @@ export function LocationMap({ open, value, onClose, onConfirm }) {
       leafletRef.current = L
       const center = value ? [value.lat, value.lng] : [DEFAULT_CENTER.lat, DEFAULT_CENTER.lng]
       const map = L.map(holderRef.current, { zoomControl: false }).setView(center, value ? 16 : 12)
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '© OpenStreetMap',
-      }).addTo(map)
+      // Satellite imagery makes pitches, buildings and landmarks easy to recognise.
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxZoom: 19,
+          attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
+        },
+      ).addTo(map)
       L.control.zoom({ position: 'bottomright' }).addTo(map)
       map.on('click', (event) => {
         setPoint({ lat: event.latlng.lat, lng: event.latlng.lng })

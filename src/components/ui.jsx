@@ -119,15 +119,16 @@ export function Toast({ toast }) {
   )
 }
 
-export function Pill({ active, children, onClick, className = '' }) {
+export function Pill({ active, children, onClick, className = '', disabled = false }) {
   return (
     <button
       onClick={onClick}
+      disabled={disabled}
       className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
         active
           ? 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200'
           : 'border-white/10 bg-white/[0.04] text-white/55 hover:border-white/20 hover:text-white/80'
-      } ${className}`}
+      } ${disabled ? 'cursor-not-allowed opacity-40' : ''} ${className}`}
     >
       {children}
     </button>
