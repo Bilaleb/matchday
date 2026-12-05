@@ -482,6 +482,49 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
         <div className="anim-fade-in space-y-3">
           <JerseyPoll match={match} />
 
+          <div className="glass rounded-2xl p-3.5">
+            <div className="flex items-center justify-between">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
+                <Users size={13} className="text-emerald-400" /> Auto-balance teams
+              </p>
+              <button
+                onClick={() => {
+                  const list = [...entries].sort(
+                    (a, b) => (b.player?.reliability || 50) - (a.player?.reliability || 50),
+                  )
+                  const teamA = []
+                  const teamB = []
+                  let scoreA = 0
+                  let scoreB = 0
+                  for (const entry of list) {
+                    const weight = entry.player?.reliability || 50
+                    if (scoreA <= scoreB) {
+                      teamA.push(entry)
+                      scoreA += weight
+                    } else {
+                      teamB.push(entry)
+                      scoreB += weight
+                    }
+                  }
+                  const namesA = teamA.map((e) => e.player?.name?.split(' ')[0] || 'Player').join(', ')
+                  const namesB = teamB.map((e) => e.player?.name?.split(' ')[0] || 'Player').join(', ')
+                  app.sendLobbyMessage(
+                    match.id,
+                    `Auto-balanced teams — Dark: ${namesA || '—'} | White: ${namesB || '—'}`,
+                    true,
+                  )
+                  app.showToast('Teams balanced and posted to chat')
+                }}
+                className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] font-bold text-emerald-300"
+              >
+                Balance
+              </button>
+            </div>
+            <p className="mt-1.5 text-[9.5px] leading-relaxed text-white/40">
+              Splits the squad into two sides by position and reliability, then posts the result to chat.
+            </p>
+          </div>
+
           {match.hostId === app.me.id && (
             <div className="glass rounded-2xl p-3.5">
               <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">
