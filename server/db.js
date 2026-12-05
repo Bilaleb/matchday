@@ -49,7 +49,8 @@ const SCHEMA = [
     verified INTEGER DEFAULT 0,
     neighborhood TEXT,
     since TEXT,
-    bio TEXT
+    bio TEXT,
+    last_seen_at TEXT
   )`,
   `CREATE TABLE IF NOT EXISTS matches (
     id TEXT PRIMARY KEY,
@@ -288,6 +289,8 @@ for (const [column, type] of [
 ]) {
   if (!playerColumns.has(column)) await query(`ALTER TABLE players ADD COLUMN ${column} ${type}`)
 }
+// Presence tracking for online/offline status.
+if (!playerColumns.has('last_seen_at')) await query('ALTER TABLE players ADD COLUMN last_seen_at TEXT')
 // Matches created before the map picker only have stylised map coordinates.
 const matchColumns = new Set((await all('PRAGMA table_info(matches)')).map((c) => c.name))
 for (const [column, type] of [
@@ -369,6 +372,13 @@ async function unreadFor(playerId) {
   return map
 }
 
+function isOnline(lastSeenAt) {
+  if (!lastSeenAt) return false
+  const last = new Date(lastSeenAt).getTime()
+  if (Number.isNaN(last)) return false
+  return Date.now() - last < 2 * 60 * 1000
+}
+
 function mapPlayer(row) {
   return {
     id: row.id,
@@ -384,6 +394,8 @@ function mapPlayer(row) {
     bio: row.bio,
     email: row.email || null,
     verified: Boolean(row.verified),
+    online: isOnline(row.last_seen_at),
+    lastSeenAt: row.last_seen_at || null,
     hasPassword: Boolean(row.password_hash),
     // Accounts created through Google pick a username, position and
     // neighbourhood on the first screen after signing in.
@@ -393,6 +405,11 @@ function mapPlayer(row) {
 
 export async function playerExists(playerId) {
   return Boolean(await get('SELECT 1 AS ok FROM players WHERE id = ?', playerId))
+}
+
+export async function touchLastSeen(playerId) {
+  if (!playerId) return
+  await run('UPDATE players SET last_seen_at = ? WHERE id = ?', new Date().toISOString(), playerId)
 }
 
 export async function savePushSubscription(playerId, subscription) {
@@ -458,6 +475,7 @@ export async function pruneExpiredMatches() {
 }
 
 export async function searchUsers(playerId, query = '') {
+  await touchLastSeen(playerId)
   const q = String(query || '').trim().toLowerCase()
   const rows = q
     ? await all(
@@ -519,6 +537,7 @@ export async function declineInvite(playerId, inviteId) {
 
 export async function bootstrap(playerId) {
   await pruneExpiredMatches()
+  await touchLastSeen(playerId)
   const meRow = await get('SELECT * FROM players WHERE id = ?', playerId)
   if (!meRow) return null
 

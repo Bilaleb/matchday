@@ -13,9 +13,16 @@ import {
   CloudOff,
   Plus,
   SlidersHorizontal,
+  Search,
+  UserPlus,
+  MessageCircle,
+  X,
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
+import { useLanguage } from '../lib/i18n'
 import { Wordmark } from '../components/Logo'
+import { Avatar } from '../components/ui'
+import { VerifiedBadge } from '../components/VerifiedBadge'
 import { MatchCard } from '../components/MatchCard'
 import { PitchMap } from '../components/PitchMap'
 import { Badge, EmptyState, Modal, Pill, Segmented } from '../components/ui'
@@ -33,8 +40,9 @@ const NOTIF_ICONS = {
   award: Award,
 }
 
-export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats }) {
+export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats, onOpenDm }) {
   const app = useApp()
+  const { language, setLanguage, languages } = useLanguage()
   const [format, setFormat] = useState('All')
   const [day, setDay] = useState('All')
   const [skill, setSkill] = useState('All')
@@ -43,6 +51,9 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
   const [notifOpen, setNotifOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [neighborhoodQuery, setNeighborhoodQuery] = useState('')
+  const [userSearchOpen, setUserSearchOpen] = useState(false)
+  const [userQuery, setUserQuery] = useState('')
+  const [userTerm, setUserTerm] = useState('')
   const [maxPrice, setMaxPrice] = useState('')
   const [timeOfDay, setTimeOfDay] = useState('any')
 
@@ -115,6 +126,23 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
         <div className="flex items-center justify-between">
           <Wordmark />
           <div className="flex items-center gap-2">
+            <select
+              value={language}
+              onChange={(event) => setLanguage(event.target.value)}
+              className="h-9 rounded-full border border-white/10 bg-white/5 px-2 text-[11px] text-white/70"
+              aria-label="Language"
+            >
+              {languages.map((code) => (
+                <option key={code} value={code}>{code.toUpperCase()}</option>
+              ))}
+            </select>
+            <button
+              onClick={() => setUserSearchOpen(true)}
+              className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70 transition hover:bg-white/10"
+              aria-label="Find players"
+            >
+              <Search size={16} />
+            </button>
             <button
               onClick={openNotifications}
               className="relative grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70 transition hover:bg-white/10"
@@ -471,6 +499,88 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
         </button>
         <div className="mt-2 flex justify-center">
           <Badge tone="pitch">All caught up</Badge>
+        </div>
+      </Modal>
+
+      <Modal open={userSearchOpen} onClose={() => setUserSearchOpen(false)} title="Find players">
+        <div className="space-y-3">
+          <div className="flex gap-2">
+            <input
+              value={userQuery}
+              onChange={(event) => setUserQuery(event.target.value)}
+              placeholder="Search by name or username"
+              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-[12px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
+            />
+            <button
+              onClick={() => setUserTerm(userQuery.trim())}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500 text-[#04130d]"
+              aria-label="Search users"
+            >
+              <Search size={15} />
+            </button>
+          </div>
+
+          {userTerm && (
+            <div className="space-y-2">
+              {app.players
+                .filter(
+                  (p) =>
+                    p.id !== app.me.id &&
+                    (p.name.toLowerCase().includes(userTerm.toLowerCase()) ||
+                      (p.username || '').toLowerCase().includes(userTerm.toLowerCase())),
+                )
+                .map((player) => {
+                  const isFriend = (app.friends || []).includes(player.id)
+                  const pendingOut = (app.invites || []).some(
+                    (i) => i.fromId === app.me.id && i.toId === player.id && i.status === 'pending',
+                  )
+                  return (
+                    <div key={player.id} className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.03] p-2.5">
+                      <div className="relative">
+                        <Avatar player={player} size="sm" />
+                        <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0B0F19] ${player.online ? 'bg-emerald-400' : 'bg-white/25'}`} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[12px] font-semibold text-white">
+                          {player.name}
+                          {player.verified && <VerifiedBadge size={13} className="ml-1" />}
+                        </p>
+                        <p className="text-[9.5px] text-white/40">
+                          @{player.username} · {player.online ? 'Online' : 'Offline'}
+                        </p>
+                      </div>
+                      {!isFriend && !pendingOut && (
+                        <button
+                          onClick={() => app.sendInvite(player.id)}
+                          className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/20 text-emerald-300"
+                          aria-label="Send invite"
+                        >
+                          <UserPlus size={14} />
+                        </button>
+                      )}
+                      {pendingOut && <span className="text-[9px] font-semibold text-amber-300">Pending</span>}
+                      <button
+                        onClick={() => {
+                          app.ensureDm(player.id)
+                          setUserSearchOpen(false)
+                          onOpenDm?.(player.id)
+                        }}
+                        className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06] text-white/70"
+                        aria-label="Chat"
+                      >
+                        <MessageCircle size={14} />
+                      </button>
+                    </div>
+                  )
+                })}
+              {app.players.filter(
+                (p) =>
+                  p.id !== app.me.id &&
+                  (p.name.toLowerCase().includes(userTerm.toLowerCase()) ||
+                    (p.username || '').toLowerCase().includes(userTerm.toLowerCase())),
+              ).length === 0 && <p className="py-2 text-center text-[11px] text-white/40">No players found</p>}
+            </div>
+          )}
         </div>
       </Modal>
     </div>

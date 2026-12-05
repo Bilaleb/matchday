@@ -2,6 +2,7 @@ import { ArrowLeft, Flag, Hash, ChevronRight, MessageCircle, Radio, Send, Users,
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../store/AppStore'
 import { Avatar, Badge, EmptyState } from '../components/ui'
+import { VerifiedBadge } from '../components/VerifiedBadge'
 import { dayLabel, kickoffCountdown, nowTime, timeLabel } from '../lib/utils'
 
 export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
@@ -69,13 +70,16 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
                   const player = app.playerById(invite.fromId)
                   return (
                     <div key={invite.id} className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.03] p-2.5">
-                      <Avatar player={player} size="sm" />
+                      <div className="relative">
+                        <Avatar player={player} size="sm" />
+                        <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0B0F19] ${player?.online ? 'bg-emerald-400' : 'bg-white/25'}`} />
+                      </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[12px] font-semibold text-white">
                           {player?.name}
-                          {player?.verified && <Star size={11} className="ml-1 inline text-emerald-400 fill-emerald-400" />}
+                          {player?.verified && <VerifiedBadge size={13} className="ml-1" />}
                         </p>
-                        <p className="text-[9.5px] text-white/40">@{player?.username}</p>
+                        <p className="text-[9.5px] text-white/40">@{player?.username} · {player?.online ? 'Online' : 'Offline'}</p>
                       </div>
                       <button
                         onClick={() => app.acceptInvite(invite.id)}
@@ -113,11 +117,14 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
                   )
                   return (
                     <div key={player.id} className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.03] p-2.5">
-                      <Avatar player={player} size="sm" />
+                      <div className="relative">
+                        <Avatar player={player} size="sm" />
+                        <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0B0F19] ${player.online ? 'bg-emerald-400' : 'bg-white/25'}`} />
+                      </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[12px] font-semibold text-white">
                           {player.name}
-                          {player.verified && <Star size={11} className="ml-1 inline text-emerald-400 fill-emerald-400" />}
+                          {player.verified && <VerifiedBadge size={13} className="ml-1" />}
                         </p>
                         <p className="text-[9.5px] text-white/40">
                           @{player.username} · {player.reliability}% reliability
@@ -280,12 +287,12 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
               >
                 <div className="relative">
                   <Avatar player={player} size="sm" />
-                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0B0F19] bg-emerald-400" />
+                  <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0B0F19] ${player?.online ? 'bg-emerald-400' : 'bg-white/25'}`} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[12.5px] font-semibold text-white">
                     {player?.name}
-                    {player?.verified && <Star size={11} className="ml-1 inline text-emerald-400 fill-emerald-400" />}
+                    {player?.verified && <VerifiedBadge size={13} className="ml-1" />}
                   </p>
                   <p className="mt-0.5 truncate text-[10.5px] text-white/45">
                     {last?.authorId === app.me.id ? 'You: ' : ''}
@@ -384,7 +391,7 @@ export function ChatRoom({ kind, id, onBack }) {
             <div className="min-w-0 flex-1">
               <p className="truncate font-display text-[14px] font-semibold text-white">
                 {player?.name}
-                {player?.verified && <Star size={12} className="ml-1 inline text-emerald-400 fill-emerald-400" />}
+                {player?.verified && <VerifiedBadge size={14} className="ml-1" />}
               </p>
               <p className="text-[10px] text-white/40">
                 {player?.position} · {player?.reliability}% reliability

@@ -9,6 +9,7 @@ import { CreateMatch } from './pages/CreateMatch'
 import { Chats, ChatRoom } from './pages/Chats'
 import { Lobby } from './pages/Lobby'
 import { Profile } from './pages/Profile'
+import { Account } from './pages/Account'
 import { Onboarding } from './pages/Onboarding'
 import { InstallPrompt } from './components/InstallPrompt'
 import { Toast } from './components/ui'
@@ -81,6 +82,10 @@ function Shell() {
                 onOpenDm={openDm}
               />
             </div>
+          ) : overlay.type === 'account' ? (
+            <div key="account" className="relative z-10 flex-1 overflow-y-auto px-4 pb-6 no-scrollbar">
+              <Account onBack={() => setOverlay(null)} />
+            </div>
           ) : (
             <div key={`${overlay.type}-${overlay.id}`} className="relative z-10 flex-1 overflow-hidden px-4">
               <ChatRoom kind={overlay.type} id={overlay.id} onBack={() => setOverlay(null)} />
@@ -96,6 +101,7 @@ function Shell() {
                 onJoin={handleJoin}
                 onCreate={() => setTab('create')}
                 onOpenChats={() => setTab('chats')}
+                onOpenDm={openDm}
               />
             )}
             {tab === 'create' && (
@@ -114,7 +120,7 @@ function Shell() {
                 onOpenDm={openDm}
               />
             )}
-            {tab === 'profile' && <Profile />}
+            {tab === 'profile' && <Profile onOpenAccount={() => setOverlay({ type: 'account' })} />}
           </div>
         )}
 
