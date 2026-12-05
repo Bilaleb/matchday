@@ -262,6 +262,52 @@ const SCHEMA = [
     created_at TEXT NOT NULL,
     UNIQUE (from_id, to_id)
   )`,
+  // Persistent squads/teams that a host can reuse and invite as a group.
+  `CREATE TABLE IF NOT EXISTS teams (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    owner_id TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS team_members (
+    team_id TEXT NOT NULL,
+    player_id TEXT NOT NULL,
+    joined_at TEXT NOT NULL,
+    PRIMARY KEY (team_id, player_id)
+  )`,
+  // Venue profiles with amenities, photos and availability.
+  `CREATE TABLE IF NOT EXISTS venues (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    neighborhood TEXT,
+    city TEXT NOT NULL,
+    lat REAL,
+    lng REAL,
+    amenities TEXT,
+    photo_url TEXT,
+    availability TEXT,
+    created_by TEXT,
+    created_at TEXT NOT NULL
+  )`,
+  // Attendance verification and dispute tracking.
+  `CREATE TABLE IF NOT EXISTS attendance (
+    match_id TEXT NOT NULL,
+    player_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    checked_by TEXT,
+    checked_at TEXT,
+    confirmed INTEGER DEFAULT 0,
+    disputed INTEGER DEFAULT 0,
+    dispute_reason TEXT,
+    PRIMARY KEY (match_id, player_id)
+  )`,
+  // Safety: blocked players.
+  `CREATE TABLE IF NOT EXISTS blocks (
+    blocker_id TEXT NOT NULL,
+    blocked_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (blocker_id, blocked_id)
+  )`,
 ]
 
 for (const sql of SCHEMA) await query(sql)
@@ -308,6 +354,27 @@ for (const [column, type] of [
   ['added_by', 'TEXT'],
 ]) {
   if (!squadColumns.has(column)) await query(`ALTER TABLE squad ADD COLUMN ${column} ${type}`)
+}
+// Skill/position profiles and post-match rating aggregates.
+const playerColumns2 = new Set((await all('PRAGMA table_info(players)')).map((c) => c.name))
+for (const [column, type] of [
+  ['skill_rating', 'REAL'],
+  ['attendance_rating', 'REAL'],
+  ['preferred_positions', 'TEXT'],
+]) {
+  if (!playerColumns2.has(column)) await query(`ALTER TABLE players ADD COLUMN ${column} ${type}`)
+}
+// Venue link on matches.
+const matchColumns2 = new Set((await all('PRAGMA table_info(matches)')).map((c) => c.name))
+if (!matchColumns2.has('venue_id')) await query('ALTER TABLE matches ADD COLUMN venue_id TEXT')
+// Extended feedback categories.
+const feedbackColumns = new Set((await all('PRAGMA table_info(feedback)')).map((c) => c.name))
+for (const [column, type] of [
+  ['attendance_rating', 'INTEGER'],
+  ['skill_rating', 'INTEGER'],
+  ['position_rating', 'INTEGER'],
+]) {
+  if (!feedbackColumns.has(column)) await query(`ALTER TABLE feedback ADD COLUMN ${column} ${type}`)
 }
 
 await query('CREATE UNIQUE INDEX IF NOT EXISTS players_username ON players(username) WHERE username IS NOT NULL;')
@@ -389,6 +456,9 @@ function mapPlayer(row) {
     matches: row.matches_played,
     mvps: row.mvps,
     reliability: row.reliability,
+    skillRating: row.skill_rating ?? null,
+    attendanceRating: row.attendance_rating ?? null,
+    preferredPositions: row.preferred_positions ? String(row.preferred_positions).split(',') : [],
     neighborhood: row.neighborhood,
     since: row.since,
     bio: row.bio,
@@ -477,6 +547,8 @@ export async function pruneExpiredMatches() {
 export async function searchUsers(playerId, query = '') {
   await touchLastSeen(playerId)
   const q = String(query || '').trim().toLowerCase()
+  const blocked = await all('SELECT blocked_id FROM blocks WHERE blocker_id = ?', playerId)
+  const blockedIds = blocked.map((b) => b.blocked_id)
   const rows = q
     ? await all(
         'SELECT * FROM players WHERE id != ? AND (lower(name) LIKE ? OR lower(username) LIKE ?) ORDER BY name ASC LIMIT 30',
@@ -485,7 +557,7 @@ export async function searchUsers(playerId, query = '') {
         `%${q}%`,
       )
     : await all('SELECT * FROM players WHERE id != ? ORDER BY name ASC LIMIT 30', playerId)
-  return rows.map(mapPlayer)
+  return rows.filter((r) => !blockedIds.includes(r.id)).map(mapPlayer)
 }
 
 export async function sendInvite(fromId, toId) {
@@ -572,6 +644,7 @@ export async function bootstrap(playerId) {
     coords: { x: row.coords_x, y: row.coords_y },
     lat: row.lat ?? null,
     lng: row.lng ?? null,
+    venueId: row.venue_id ?? null,
     urgent: parseJson(row.urgent, []),
     squad: (squadByMatch.get(row.id) || []).map((entry) => ({
       playerId: entry.player_id,
@@ -793,8 +866,8 @@ export async function createMatch(playerId, input) {
     `INSERT INTO matches
       (id, city, venue, neighborhood, kickoff, duration, format, max_players, price, field_price,
        skill, visibility, host_id, surface, coords_x, coords_y, lat, lng, urgent, poll_dark,
-       poll_white, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       poll_white, created_at, venue_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     String(input.city || 'Casablanca'),
     venue,
@@ -816,7 +889,8 @@ export async function createMatch(playerId, input) {
     JSON.stringify(Array.isArray(input.urgent) ? input.urgent : []),
     1,
     0,
-    nowIso(),)
+    nowIso(),
+    input.venueId || null,)
 
   await run(
     'INSERT INTO squad (match_id, player_id, role, paid, joined_at, added_by) VALUES (?, ?, ?, 0, ?, ?)',
@@ -962,12 +1036,22 @@ export async function joinWaitlist(playerId, matchId) {
 }
 
 export async function leaveMatch(playerId, matchId) {
-  await getMatch(matchId)
+  const match = await getMatch(matchId)
   const member = await get('SELECT 1 AS ok FROM squad WHERE match_id = ? AND player_id = ?', matchId, playerId)
   if (!member) return bootstrap(playerId)
+  // Late cancellation consequence: leaving within 12h of kickoff hurts reliability.
+  const kickoffMs = new Date(match.kickoff).getTime()
+  if (kickoffMs - Date.now() < 12 * 60 * 60 * 1000 && kickoffMs > Date.now()) {
+    await run('UPDATE players SET reliability = CASE WHEN reliability >= 3 THEN reliability - 3 ELSE 0 END WHERE id = ?', playerId)
+  }
   await run('DELETE FROM squad WHERE match_id = ? AND player_id = ?', matchId, playerId)
 
-  const next = await get('SELECT player_id FROM waitlist WHERE match_id = ? ORDER BY created_at ASC LIMIT 1', matchId)
+  // Promote the waitlisted player with the highest reliability first.
+  const next = await get(
+    `SELECT w.player_id FROM waitlist w LEFT JOIN players p ON p.id = w.player_id
+     WHERE w.match_id = ? ORDER BY COALESCE(p.reliability,0) DESC, w.created_at ASC LIMIT 1`,
+    matchId,
+  )
   if (next?.player_id) {
     await run('DELETE FROM waitlist WHERE match_id = ? AND player_id = ?', matchId, next.player_id)
     const player = await get('SELECT name, position FROM players WHERE id = ?', next.player_id)
@@ -1001,7 +1085,7 @@ export async function markNoShow(hostId, matchId, targetId) {
   return bootstrap(hostId)
 }
 
-export async function submitFeedback(fromId, matchId, toPlayerId, rating, comment = '') {
+export async function submitFeedback(fromId, matchId, toPlayerId, rating, comment = '', categories = {}) {
   await getMatch(matchId)
   const existing = await get(
     'SELECT id FROM feedback WHERE match_id = ? AND from_player_id = ? AND to_player_id = ?',
@@ -1011,8 +1095,11 @@ export async function submitFeedback(fromId, matchId, toPlayerId, rating, commen
   )
   if (existing) return bootstrap(fromId)
   const cleanRating = Math.max(1, Math.min(5, Number(rating) || 3))
+  const attendanceRating = categories.attendance != null ? Math.max(1, Math.min(5, Number(categories.attendance))) : null
+  const skillRating = categories.skill != null ? Math.max(1, Math.min(5, Number(categories.skill))) : null
+  const positionRating = categories.position != null ? Math.max(1, Math.min(5, Number(categories.position))) : null
   await run(
-    'INSERT INTO feedback (id, match_id, from_player_id, to_player_id, rating, comment, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO feedback (id, match_id, from_player_id, to_player_id, rating, comment, created_at, attendance_rating, skill_rating, position_rating) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     uid('feedback'),
     matchId,
     fromId,
@@ -1020,12 +1107,32 @@ export async function submitFeedback(fromId, matchId, toPlayerId, rating, commen
     cleanRating,
     String(comment || '').trim().slice(0, 280) || null,
     nowIso(),
+    attendanceRating,
+    skillRating,
+    positionRating,
   )
   // Nudge reliability up or down based on the rating.
   if (cleanRating >= 4) {
     await run('UPDATE players SET reliability = CASE WHEN reliability <= 97 THEN reliability + 2 ELSE 99 END WHERE id = ?', toPlayerId)
   } else if (cleanRating <= 2) {
     await run('UPDATE players SET reliability = CASE WHEN reliability >= 3 THEN reliability - 2 ELSE 0 END WHERE id = ?', toPlayerId)
+  }
+  // Aggregate skill/attendance ratings onto the player profile.
+  if (skillRating != null) {
+    await run(
+      'UPDATE players SET skill_rating = COALESCE((COALESCE(skill_rating,0)*COALESCE(matches_played,0)+?)/(COALESCE(matches_played,0)+1), ?) WHERE id = ?',
+      skillRating,
+      skillRating,
+      toPlayerId,
+    )
+  }
+  if (attendanceRating != null) {
+    await run(
+      'UPDATE players SET attendance_rating = COALESCE((COALESCE(attendance_rating,0)*COALESCE(matches_played,0)+?)/(COALESCE(matches_played,0)+1), ?) WHERE id = ?',
+      attendanceRating,
+      attendanceRating,
+      toPlayerId,
+    )
   }
   return bootstrap(fromId)
 }
@@ -1242,6 +1349,198 @@ await run("UPDATE players SET verified = 1 WHERE lower(email) = 'bilalelaouab16@
 
 await ensureChannels()
 console.log('[matchday] database ready', useTurso ? tursoUrl : (process.env.MATCHDAY_DB || 'local'))
+
+// ---- Teams / squads ----
+export async function createTeam(ownerId, name, memberIds = []) {
+  const clean = String(name || '').trim()
+  if (clean.length < 2 || clean.length > 40) throw new HttpError(400, 'Team name must be 2-40 characters')
+  const id = uid('team')
+  await run('INSERT INTO teams (id, name, owner_id, created_at) VALUES (?, ?, ?, ?)', id, clean, ownerId, nowIso())
+  const members = Array.from(new Set([ownerId, ...(memberIds || [])]))
+  for (const pid of members) {
+    if (!(await playerExists(pid))) continue
+    await run('INSERT OR IGNORE INTO team_members (team_id, player_id, joined_at) VALUES (?, ?, ?)', id, pid, nowIso())
+  }
+  return listTeams(ownerId)
+}
+
+export async function listTeams(playerId) {
+  const teams = await all('SELECT * FROM teams WHERE owner_id = ? ORDER BY created_at DESC', playerId)
+  const result = []
+  for (const team of teams) {
+    const members = await all('SELECT player_id FROM team_members WHERE team_id = ?', team.id)
+    result.push({ id: team.id, name: team.name, ownerId: team.owner_id, createdAt: team.created_at, memberIds: members.map((m) => m.player_id) })
+  }
+  // Also teams the player belongs to.
+  const memberTeams = await all('SELECT t.* FROM teams t JOIN team_members m ON m.team_id = t.id WHERE m.player_id = ? AND t.owner_id != ?', playerId, playerId)
+  for (const team of memberTeams) {
+    if (result.some((t) => t.id === team.id)) continue
+    const members = await all('SELECT player_id FROM team_members WHERE team_id = ?', team.id)
+    result.push({ id: team.id, name: team.name, ownerId: team.owner_id, createdAt: team.created_at, memberIds: members.map((m) => m.player_id) })
+  }
+  return result
+}
+
+export async function inviteTeamToMatch(ownerId, teamId, matchId) {
+  await getMatch(matchId)
+  const team = await get('SELECT * FROM teams WHERE id = ? AND owner_id = ?', teamId, ownerId)
+  if (!team) throw new HttpError(404, 'Team not found')
+  const members = await all('SELECT player_id FROM team_members WHERE team_id = ?', teamId)
+  for (const m of members) {
+    const pid = m.player_id
+    if (pid === ownerId) continue
+    const exists = await get('SELECT 1 AS ok FROM squad WHERE match_id = ? AND player_id = ?', matchId, pid)
+    if (exists) continue
+    // send invite
+    const existing = await get('SELECT * FROM invites WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)', ownerId, pid, pid, ownerId)
+    if (!existing) {
+      await run('INSERT INTO invites (id, from_id, to_id, status, created_at) VALUES (?, ?, ?, ?, ?)', uid('invite'), ownerId, pid, 'pending', nowIso())
+    }
+  }
+  await addLobbyMessage(matchId, null, `Team "${team.name}" was invited to the match`, { system: true })
+  return bootstrap(ownerId)
+}
+
+// ---- Venues ----
+export async function createVenue(playerId, input = {}) {
+  const name = String(input.name || '').trim()
+  if (!name) throw new HttpError(400, 'Venue name is required')
+  const id = uid('venue')
+  await run(
+    'INSERT INTO venues (id, name, neighborhood, city, lat, lng, amenities, photo_url, availability, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    id,
+    name,
+    String(input.neighborhood || '').trim() || null,
+    String(input.city || 'Casablanca'),
+    Number.isFinite(Number(input.lat)) ? Number(input.lat) : null,
+    Number.isFinite(Number(input.lng)) ? Number(input.lng) : null,
+    JSON.stringify(Array.isArray(input.amenities) ? input.amenities : []),
+    input.photoUrl || null,
+    input.availability || null,
+    playerId,
+    nowIso(),
+  )
+  return listVenues(input.city)
+}
+
+export async function listVenues(city) {
+  const rows = city
+    ? await all('SELECT * FROM venues WHERE city = ? ORDER BY name ASC', city)
+    : await all('SELECT * FROM venues ORDER BY name ASC')
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    neighborhood: r.neighborhood,
+    city: r.city,
+    lat: r.lat,
+    lng: r.lng,
+    amenities: parseJson(r.amenities, []),
+    photoUrl: r.photo_url,
+    availability: r.availability,
+  }))
+}
+
+export async function getVenue(venueId) {
+  const r = await get('SELECT * FROM venues WHERE id = ?', venueId)
+  if (!r) throw new HttpError(404, 'Venue not found')
+  return {
+    id: r.id,
+    name: r.name,
+    neighborhood: r.neighborhood,
+    city: r.city,
+    lat: r.lat,
+    lng: r.lng,
+    amenities: parseJson(r.amenities, []),
+    photoUrl: r.photo_url,
+    availability: r.availability,
+  }
+}
+
+// ---- Attendance verification & disputes ----
+export async function ensureAttendance(matchId, playerId) {
+  await run('INSERT OR IGNORE INTO attendance (match_id, player_id, status) VALUES (?, ?, ?)', matchId, playerId, 'pending')
+}
+
+export async function hostCheckIn(hostId, matchId, targetId) {
+  const match = await getMatch(matchId)
+  if (match.host_id !== hostId) throw new HttpError(403, 'Only the host can check in players')
+  const member = await get('SELECT 1 AS ok FROM squad WHERE match_id = ? AND player_id = ?', matchId, targetId)
+  if (!member) throw new HttpError(404, 'Player is not in this squad')
+  await ensureAttendance(matchId, targetId)
+  await run('UPDATE attendance SET status = ?, checked_by = ?, checked_at = ? WHERE match_id = ? AND player_id = ?', 'checked', hostId, nowIso(), matchId, targetId)
+  await addLobbyMessage(matchId, null, 'Host checked in a player', { system: true })
+  return bootstrap(hostId)
+}
+
+export async function confirmAttendance(playerId, matchId) {
+  await getMatch(matchId)
+  const member = await get('SELECT 1 AS ok FROM squad WHERE match_id = ? AND player_id = ?', matchId, playerId)
+  if (!member) throw new HttpError(403, 'You are not in this match')
+  await ensureAttendance(matchId, playerId)
+  await run('UPDATE attendance SET confirmed = 1, status = ? WHERE match_id = ? AND player_id = ?', 'confirmed', matchId, playerId)
+  return bootstrap(playerId)
+}
+
+export async function disputeAttendance(playerId, matchId, reason = '') {
+  await getMatch(matchId)
+  const member = await get('SELECT 1 AS ok FROM squad WHERE match_id = ? AND player_id = ?', matchId, playerId)
+  if (!member) throw new HttpError(403, 'You are not in this match')
+  await ensureAttendance(matchId, playerId)
+  await run('UPDATE attendance SET disputed = 1, dispute_reason = ?, status = ? WHERE match_id = ? AND player_id = ?', String(reason || '').trim().slice(0, 280) || null, 'disputed', matchId, playerId)
+  return bootstrap(playerId)
+}
+
+export async function getAttendance(matchId) {
+  const rows = await all('SELECT * FROM attendance WHERE match_id = ?', matchId)
+  return rows.map((r) => ({
+    playerId: r.player_id,
+    status: r.status,
+    checkedBy: r.checked_by,
+    checkedAt: r.checked_at,
+    confirmed: Boolean(r.confirmed),
+    disputed: Boolean(r.disputed),
+    disputeReason: r.dispute_reason,
+  }))
+}
+
+// Attendance-verified no-show: only apply reliability penalty if not checked in/confirmed.
+export async function markNoShowVerified(hostId, matchId, targetId) {
+  const match = await getMatch(matchId)
+  if (match.host_id !== hostId) throw new HttpError(403, 'Only the host can mark no-shows')
+  const att = await get('SELECT * FROM attendance WHERE match_id = ? AND player_id = ?', matchId, targetId)
+  if (att?.confirmed) throw new HttpError(400, 'Player confirmed attendance — cannot mark no-show')
+  if (att?.disputed) throw new HttpError(400, 'No-show is disputed — resolve first')
+  await run('UPDATE players SET reliability = CASE WHEN reliability >= 5 THEN reliability - 5 ELSE 0 END WHERE id = ?', targetId)
+  await ensureAttendance(matchId, targetId)
+  await run('UPDATE attendance SET status = ? WHERE match_id = ? AND player_id = ?', 'no-show', matchId, targetId)
+  await addLobbyMessage(matchId, null, 'A verified no-show was recorded', { system: true })
+  return bootstrap(hostId)
+}
+
+// ---- Safety / moderation ----
+export async function blockPlayer(blockerId, blockedId) {
+  if (blockerId === blockedId) throw new HttpError(400, 'You cannot block yourself')
+  if (!(await playerExists(blockedId))) throw new HttpError(404, 'Player not found')
+  await run('INSERT OR IGNORE INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)', blockerId, blockedId, nowIso())
+  return bootstrap(blockerId)
+}
+
+export async function unblockPlayer(blockerId, blockedId) {
+  await run('DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?', blockerId, blockedId)
+  return bootstrap(blockerId)
+}
+
+export async function listBlocks(playerId) {
+  const rows = await all('SELECT blocked_id FROM blocks WHERE blocker_id = ?', playerId)
+  return rows.map((r) => r.blocked_id)
+}
+
+export async function deleteLobbyMessage(hostId, matchId, messageId) {
+  const match = await getMatch(matchId)
+  if (match.host_id !== hostId) throw new HttpError(403, 'Only the host can delete messages')
+  await run('DELETE FROM lobby_messages WHERE id = ? AND match_id = ?', messageId, matchId)
+  return bootstrap(hostId)
+}
 
 export async function closeDb() {
   if (useTurso && tursoClient) {

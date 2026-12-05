@@ -609,7 +609,128 @@ const routes = [
     'POST',
     /^\/api\/matches\/([\w-]+)\/feedback$/,
     async (req, res, match, { body, playerId }) => {
-      const state = await store.submitFeedback(playerId, match[1], body?.toPlayerId, body?.rating, body?.comment)
+      const state = await store.submitFeedback(playerId, match[1], body?.toPlayerId, body?.rating, body?.comment, body?.categories)
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/teams$/,
+    async (req, res, match, { body, playerId }) => {
+      const result = await store.createTeam(playerId, body?.name, body?.memberIds)
+      sendJson(res, 201, { teams: result })
+    },
+  ],
+  [
+    'GET',
+    /^\/api\/teams$/,
+    async (req, res, match, { playerId }) => {
+      const teams = await store.listTeams(playerId)
+      sendJson(res, 200, { teams })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/teams\/([\w-]+)\/invite-match$/,
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.inviteTeamToMatch(playerId, match[1], body?.matchId)
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'GET',
+    /^\/api\/venues$/,
+    async (req, res, match, { url }) => {
+      const city = url.searchParams.get('city')
+      const venues = await store.listVenues(city)
+      sendJson(res, 200, { venues })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/venues$/,
+    async (req, res, match, { body, playerId }) => {
+      const venues = await store.createVenue(playerId, body)
+      sendJson(res, 201, { venues })
+    },
+  ],
+  [
+    'GET',
+    /^\/api\/venues\/([\w-]+)$/,
+    async (req, res, match) => {
+      const venue = await store.getVenue(match[1])
+      sendJson(res, 200, { venue })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/matches\/([\w-]+)\/check-in$/,
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.hostCheckIn(playerId, match[1], body?.playerId)
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/matches\/([\w-]+)\/confirm-attendance$/,
+    async (req, res, match, { playerId }) => {
+      const state = await store.confirmAttendance(playerId, match[1])
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/matches\/([\w-]+)\/dispute-attendance$/,
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.disputeAttendance(playerId, match[1], body?.reason)
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'GET',
+    /^\/api\/matches\/([\w-]+)\/attendance$/,
+    async (req, res, match) => {
+      const attendance = await store.getAttendance(match[1])
+      sendJson(res, 200, { attendance })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/matches\/([\w-]+)\/no-show-verified$/,
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.markNoShowVerified(playerId, match[1], body?.playerId)
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/players\/([\w-]+)\/block$/,
+    async (req, res, match, { playerId }) => {
+      const state = await store.blockPlayer(playerId, match[1])
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/players\/([\w-]+)\/unblock$/,
+    async (req, res, match, { playerId }) => {
+      const state = await store.unblockPlayer(playerId, match[1])
+      sendJson(res, 200, { state })
+    },
+  ],
+  [
+    'GET',
+    /^\/api\/blocks$/,
+    async (req, res, match, { playerId }) => {
+      const blocked = await store.listBlocks(playerId)
+      sendJson(res, 200, { blocked })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/matches\/([\w-]+)\/messages\/([\w-]+)\/delete$/,
+    async (req, res, match, { playerId }) => {
+      const state = await store.deleteLobbyMessage(playerId, match[1], match[2])
       sendJson(res, 200, { state })
     },
   ],

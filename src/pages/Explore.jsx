@@ -14,6 +14,7 @@ import {
   Plus,
   SlidersHorizontal,
   Search,
+  Shield,
   UserPlus,
   MessageCircle,
   X,
@@ -52,10 +53,23 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [neighborhoodQuery, setNeighborhoodQuery] = useState('')
   const [userSearchOpen, setUserSearchOpen] = useState(false)
+  const [rulesOpen, setRulesOpen] = useState(false)
   const [userQuery, setUserQuery] = useState('')
   const [userTerm, setUserTerm] = useState('')
   const [maxPrice, setMaxPrice] = useState('')
   const [timeOfDay, setTimeOfDay] = useState('any')
+  const [positionNeeded, setPositionNeeded] = useState('All')
+  const [nearMe, setNearMe] = useState(false)
+  const [userLocation, setUserLocation] = useState(null)
+  const [maxDistance, setMaxDistance] = useState(10)
+
+  const requestLocation = () => {
+    if (!navigator.geolocation) return
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => setUserLocation(null),
+    )
+  }
 
   const unreadNotifications = app.notifications.filter((n) => n.unread).length
 
@@ -81,6 +95,30 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
         const bucket = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : hour < 21 ? 'evening' : 'night'
         if (bucket !== timeOfDay) return false
       }
+      if (positionNeeded !== 'All') {
+        const counts = (match.squad || []).reduce((acc, e) => {
+          acc[e.role] = (acc[e.role] || 0) + 1
+          return acc
+        }, {})
+        const needed = positionNeeded
+        // a slot is open if fewer than typical; simple check: not all filled for that role
+        const hasOpen = (match.maxPlayers - (match.squad?.length || 0)) > 0
+        if (!hasOpen) return false
+        // heuristic: position needed if role count below a quarter of squad
+        if ((counts[needed] || 0) >= Math.ceil(match.maxPlayers / 4)) return false
+      }
+      if (nearMe && userLocation && match.lat != null && match.lng != null) {
+        const R = 6371
+        const dLat = ((match.lat - userLocation.lat) * Math.PI) / 180
+        const dLng = ((match.lng - userLocation.lng) * Math.PI) / 180
+        const a =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos((userLocation.lat * Math.PI) / 180) *
+            Math.cos((match.lat * Math.PI) / 180) *
+            Math.sin(dLng / 2) ** 2
+        const km = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+        if (km > maxDistance) return false
+      }
       return true
     })
   }, [cityMatches, format, day, skill, neighborhoodQuery, maxPrice, timeOfDay])
@@ -101,7 +139,7 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
   )
   const hostingCount = myMatches.filter((m) => m.hostId === app.me.id).length
   const openSpots = matches.reduce((sum, m) => sum + Math.max(0, m.maxPlayers - m.squad.length), 0)
-  const filterCount = [format !== 'All', day !== 'All', skill !== 'All', neighborhoodQuery, maxPrice, timeOfDay !== 'any'].filter(Boolean).length
+  const filterCount = [format !== 'All', day !== 'All', skill !== 'All', neighborhoodQuery, maxPrice, timeOfDay !== 'any', positionNeeded !== 'All', nearMe].filter(Boolean).length
 
   const clearFilters = () => {
     setFormat('All')
@@ -142,6 +180,13 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
               aria-label="Find players"
             >
               <Search size={16} />
+            </button>
+            <button
+              onClick={() => setRulesOpen(true)}
+              className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70 transition hover:bg-white/10"
+              aria-label="Community rules"
+            >
+              <Shield size={16} />
             </button>
             <button
               onClick={openNotifications}
@@ -260,6 +305,29 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
               {option === 'All' ? 'All levels' : option}
             </Pill>
           ))}
+        </div>
+        <div className="flex gap-2">
+          {['All', 'GK', 'DEF', 'MID', 'FWD'].map((option) => (
+            <Pill key={option} active={positionNeeded === option} onClick={() => setPositionNeeded(option)}>
+              {option === 'All' ? 'Any position' : option}
+            </Pill>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <Pill active={nearMe} onClick={() => { setNearMe((v) => !v); if (!userLocation) requestLocation() }}>
+            {nearMe ? 'Near me' : 'Use my location'}
+          </Pill>
+          {nearMe && (
+            <select
+              value={maxDistance}
+              onChange={(e) => setMaxDistance(Number(e.target.value))}
+              className="rounded-full border border-white/10 bg-white/5 px-2 text-[10px] text-white/70"
+            >
+              {[5, 10, 25, 50].map((d) => (
+                <option key={d} value={d}>{d} km</option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
 
@@ -570,6 +638,13 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
                       >
                         <MessageCircle size={14} />
                       </button>
+                      <button
+                        onClick={() => app.blockPlayer(player.id)}
+                        className="grid h-8 w-8 place-items-center rounded-lg bg-rose-500/10 text-rose-300"
+                        aria-label="Block"
+                      >
+                        <X size={14} />
+                      </button>
                     </div>
                   )
                 })}
@@ -581,6 +656,16 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
               ).length === 0 && <p className="py-2 text-center text-[11px] text-white/40">No players found</p>}
             </div>
           )}
+        </div>
+      </Modal>
+
+      <Modal open={rulesOpen} onClose={() => setRulesOpen(false)} title="Community rules">
+        <div className="space-y-2 text-[11.5px] leading-relaxed text-white/70">
+          <p>• Show up on time or cancel early — late cancellations and no-shows lower your reliability score.</p>
+          <p>• Be respectful in chat. Hosts can delete messages; abuse can be reported.</p>
+          <p>• Pay your share of the pitch.</p>
+          <p>• Report players who ghost, harass, or cheat.</p>
+          <p>• Blocked players cannot see your profile or message you.</p>
         </div>
       </Modal>
     </div>

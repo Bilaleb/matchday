@@ -22,6 +22,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
+import { api } from '../lib/api'
 import { Avatar, Badge, Modal, Pill, ProgressBar } from '../components/ui'
 import { inviteUrl, shareInvite } from '../lib/share'
 import { mapsLink } from '../lib/geo'
@@ -214,8 +215,19 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
   const [guestRole, setGuestRole] = useState('MID')
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [ratedPlayers, setRatedPlayers] = useState(() => new Set())
+  const [venueOpen, setVenueOpen] = useState(false)
+  const [venue, setVenue] = useState(null)
   const [draft, setDraft] = useState('')
   const chatEnd = useRef(null)
+
+  useEffect(() => {
+    if (!match?.venueId) return
+    let cancelled = false
+    api.getVenue(match.venueId).then((data) => {
+      if (!cancelled) setVenue(data?.venue || null)
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [match?.venueId])
 
   const joined = match?.squad.some((entry) => entry.playerId === app.me.id)
   const paid = app.paidMatchIds.includes(matchId)
@@ -430,6 +442,14 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
             <Navigation size={11} /> Open the pitch location in Maps
           </a>
         )}
+        {match.venueId && (
+          <button
+            onClick={() => setVenueOpen(true)}
+            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-400/25 bg-emerald-500/10 py-2 text-[10.5px] font-semibold text-emerald-200"
+          >
+            Venue details & amenities
+          </button>
+        )}
         <button
           onClick={downloadCalendar}
           className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] py-2 text-[10.5px] font-semibold text-white/70"
@@ -568,6 +588,48 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
 
           {joined && (
             <div className="glass rounded-2xl p-3.5">
+              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">
+                Attendance verification
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => app.confirmAttendance(match.id)}
+                  className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] font-bold text-emerald-300"
+                >
+                  Confirm I attended
+                </button>
+                <button
+                  onClick={() => {
+                    const reason = window.prompt('Why are you disputing?')
+                    if (reason !== null) app.disputeAttendance(match.id, reason)
+                  }}
+                  className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-1.5 text-[10px] font-bold text-amber-200"
+                >
+                  Dispute no-show
+                </button>
+              </div>
+              {match.hostId === app.me.id && (
+                <div className="mt-2.5 space-y-1.5">
+                  {entries
+                    .filter((entry) => entry.playerId !== app.me.id)
+                    .map((entry) => (
+                      <div key={entry.playerId} className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[11px] text-white/75">{entry.player.name}</span>
+                        <button
+                          onClick={() => app.hostCheckIn(match.id, entry.playerId)}
+                          className="rounded-lg border border-sky-400/25 bg-sky-500/10 px-2.5 py-1 text-[9.5px] font-semibold text-sky-200"
+                        >
+                          Check in
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {joined && (
+            <div className="glass rounded-2xl p-3.5">
               <button
                 onClick={() => setFeedbackOpen((value) => !value)}
                 className="flex w-full items-center justify-between text-[10px] font-bold uppercase tracking-[0.16em] text-white/40"
@@ -588,7 +650,11 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
                               key={rating}
                               disabled={ratedPlayers.has(entry.playerId)}
                               onClick={() => {
-                                app.submitFeedback(match.id, entry.playerId, rating)
+                                app.submitFeedback(match.id, entry.playerId, rating, '', {
+                                  attendance: rating,
+                                  skill: rating,
+                                  position: rating,
+                                })
                                 setRatedPlayers((current) => new Set(current).add(entry.playerId))
                                 app.showToast(`Rated ${entry.player.name.split(' ')[0]}`)
                               }}
@@ -638,6 +704,14 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
                       {message.quick && <Shirt size={10} className="mr-1 inline text-emerald-400" />}
                       {message.text}
                     </div>
+                    {match.hostId === app.me.id && !message.system && (
+                      <button
+                        onClick={() => app.deleteLobbyMessage(match.id, message.id)}
+                        className="mt-1 text-[9px] text-rose-300/70 hover:text-rose-300"
+                      >
+                        delete
+                      </button>
+                    )}
                   </div>
                 </div>
               )
@@ -682,6 +756,32 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
           </div>
         </div>
       )}
+
+      <Modal open={venueOpen} onClose={() => setVenueOpen(false)} title={venue?.name || 'Venue'}>
+        {venue ? (
+          <div className="space-y-3">
+            <p className="text-[11px] text-white/60">{venue.neighborhood}, {venue.city}</p>
+            {venue.amenities?.length > 0 && (
+              <div>
+                <p className="mb-1 text-[9.5px] font-bold uppercase tracking-wider text-white/40">Amenities</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {venue.amenities.map((a) => (
+                    <span key={a} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/70">{a}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {venue.availability && (
+              <p className="text-[11px] text-white/60">Availability: {venue.availability}</p>
+            )}
+            {venue.lat != null && venue.lng != null && (
+              <a href={mapsLink(venue.lat, venue.lng)} target="_blank" rel="noreferrer" className="block text-[11px] font-semibold text-emerald-400">Open in Maps</a>
+            )}
+          </div>
+        ) : (
+          <p className="text-[11px] text-white/40">Loading…</p>
+        )}
+      </Modal>
 
       <Modal
         open={editOpen}

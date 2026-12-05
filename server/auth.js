@@ -553,8 +553,19 @@ export async function updateProfile(playerId, input = {}) {
   const position = POSITIONS.includes(input.position) ? input.position : row.position
   const foot = FEET.includes(input.foot) ? input.foot : row.foot
 
+  // Skill/position profile: preferred positions list and self-reported skill.
+  let preferredPositions = row.preferred_positions
+  if (Array.isArray(input.preferredPositions)) {
+    const clean = input.preferredPositions.filter((p) => POSITIONS.includes(p))
+    preferredPositions = clean.join(',')
+  }
+  const skillRating =
+    input.skillRating !== undefined && input.skillRating !== null
+      ? Math.max(1, Math.min(5, Number(input.skillRating) || row.skill_rating))
+      : row.skill_rating
+
   await run(
-    'UPDATE players SET name = ?, position = ?, foot = ?, neighborhood = ?, bio = ?, username = ? WHERE id = ?',
-    name, position, foot, neighborhood, bio, username, playerId,
+    'UPDATE players SET name = ?, position = ?, foot = ?, neighborhood = ?, bio = ?, username = ?, preferred_positions = ?, skill_rating = ? WHERE id = ?',
+    name, position, foot, neighborhood, bio, username, preferredPositions, skillRating, playerId,
   )
 }

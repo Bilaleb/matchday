@@ -104,8 +104,30 @@ export const api = {
     request('/push/subscribe', { method: 'POST', body: { subscription } }),
   pushUnsubscribe: (endpoint) =>
     request('/push/unsubscribe', { method: 'POST', body: { endpoint } }),
-  submitFeedback: (matchId, toPlayerId, rating, comment) =>
-    request(`/matches/${encodeURIComponent(matchId)}/feedback`, { method: 'POST', body: { toPlayerId, rating, comment } }),
+  submitFeedback: (matchId, toPlayerId, rating, comment, categories) =>
+    request(`/matches/${encodeURIComponent(matchId)}/feedback`, { method: 'POST', body: { toPlayerId, rating, comment, categories } }),
+  createTeam: (name, memberIds) =>
+    request('/teams', { method: 'POST', body: { name, memberIds } }),
+  listTeams: () => request('/teams'),
+  inviteTeamToMatch: (teamId, matchId) =>
+    request(`/teams/${encodeURIComponent(teamId)}/invite-match`, { method: 'POST', body: { matchId } }),
+  listVenues: (city) => request(`/venues${city ? `?city=${encodeURIComponent(city)}` : ''}`),
+  createVenue: (venue) => request('/venues', { method: 'POST', body: venue }),
+  getVenue: (id) => request(`/venues/${encodeURIComponent(id)}`),
+  hostCheckIn: (matchId, playerId) =>
+    request(`/matches/${encodeURIComponent(matchId)}/check-in`, { method: 'POST', body: { playerId } }),
+  confirmAttendance: (matchId) =>
+    request(`/matches/${encodeURIComponent(matchId)}/confirm-attendance`, { method: 'POST', body: {} }),
+  disputeAttendance: (matchId, reason) =>
+    request(`/matches/${encodeURIComponent(matchId)}/dispute-attendance`, { method: 'POST', body: { reason } }),
+  getAttendance: (matchId) => request(`/matches/${encodeURIComponent(matchId)}/attendance`),
+  markNoShowVerified: (matchId, playerId) =>
+    request(`/matches/${encodeURIComponent(matchId)}/no-show-verified`, { method: 'POST', body: { playerId } }),
+  blockPlayer: (playerId) => request(`/players/${encodeURIComponent(playerId)}/block`, { method: 'POST', body: {} }),
+  unblockPlayer: (playerId) => request(`/players/${encodeURIComponent(playerId)}/unblock`, { method: 'POST', body: {} }),
+  listBlocks: () => request('/blocks'),
+  deleteLobbyMessage: (matchId, messageId) =>
+    request(`/matches/${encodeURIComponent(matchId)}/messages/${encodeURIComponent(messageId)}/delete`, { method: 'POST', body: {} }),
 }
 
 export const googleSignInUrl = '/api/auth/google'

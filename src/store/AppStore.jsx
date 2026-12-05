@@ -670,6 +670,43 @@ export function AppProvider({ children }) {
         send('/notifications/read', {}, { type: 'MARK_NOTIFICATIONS_READ' }),
       reportPlayer: (playerId, reason) =>
         send(`/players/${encodeURIComponent(playerId)}/report`, { reason }),
+      blockPlayer: async (playerId) => {
+        await api.blockPlayer(playerId)
+        await refresh()
+      },
+      unblockPlayer: async (playerId) => {
+        await api.unblockPlayer(playerId)
+        await refresh()
+      },
+      hostCheckIn: async (matchId, playerId) => {
+        await api.hostCheckIn(matchId, playerId)
+        await refresh()
+      },
+      confirmAttendance: async (matchId) => {
+        await api.confirmAttendance(matchId)
+        await refresh()
+      },
+      disputeAttendance: async (matchId, reason) => {
+        await api.disputeAttendance(matchId, reason)
+        await refresh()
+      },
+      markNoShowVerified: async (matchId, playerId) => {
+        await api.markNoShowVerified(matchId, playerId)
+        await refresh()
+      },
+      deleteLobbyMessage: async (matchId, messageId) => {
+        await api.deleteLobbyMessage(matchId, messageId)
+        await refresh()
+      },
+      createTeam: async (name, memberIds) => {
+        const data = await api.createTeam(name, memberIds)
+        showToast('Team created')
+        return data
+      },
+      inviteTeamToMatch: async (teamId, matchId) => {
+        await api.inviteTeamToMatch(teamId, matchId)
+        await refresh()
+      },
       sendInvite: (playerId) =>
         send(`/invites`, { toId: playerId }),
       acceptInvite: (inviteId) =>

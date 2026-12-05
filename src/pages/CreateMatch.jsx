@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Calendar,
   Check,
@@ -14,6 +14,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
+import { api } from '../lib/api'
 import { Badge, Pill } from '../components/ui'
 import { LocationMap } from '../components/LocationMap'
 import { formatCoords, mapsLink, reverseGeocode } from '../lib/geo'
@@ -72,6 +73,25 @@ export function CreateMatch({ city, onPublished }) {
   const [error, setError] = useState('')
   const [hasTemplate, setHasTemplate] = useState(() => Boolean(localStorage.getItem('matchday.matchTemplate')))
   const [repeatWeekly, setRepeatWeekly] = useState(false)
+  const [venues, setVenues] = useState([])
+  const [venueId, setVenueId] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    api.listVenues(city).then((data) => {
+      if (!cancelled) setVenues(data?.venues || [])
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [city])
+
+  const applyVenue = (id) => {
+    const v = venues.find((x) => x.id === id)
+    setVenueId(id)
+    if (!v) return
+    setVenue(v.name)
+    if (v.neighborhood) setNeighborhood(v.neighborhood)
+    if (v.lat != null && v.lng != null) setLocation({ lat: v.lat, lng: v.lng })
+  }
 
   const chooseLocation = async (point) => {
     setLocation(point)
@@ -178,6 +198,7 @@ export function CreateMatch({ city, onPublished }) {
         surface: 'Artificial turf',
         lat: location.lat,
         lng: location.lng,
+        venueId,
         urgent: maxPlayers - 1 <= 5 ? ['Need more players'] : [],
         squad: [{ playerId: app.me.id, role: app.me.position }],
         unread: 0,
@@ -234,6 +255,18 @@ export function CreateMatch({ city, onPublished }) {
       <div className="space-y-3">
         <Step index={1} title="Pitch / venue">
           <div className="space-y-2.5">
+            {venues.length > 0 && (
+              <select
+                value={venueId}
+                onChange={(event) => applyVenue(event.target.value)}
+                className={inputClass}
+              >
+                <option value="">Select a saved venue (optional)</option>
+                {venues.map((v) => (
+                  <option key={v.id} value={v.id}>{v.name}{v.neighborhood ? ` — ${v.neighborhood}` : ''}</option>
+                ))}
+              </select>
+            )}
             <div className="relative">
               <MapPin size={14} className="absolute left-3 top-3 text-emerald-400/70" />
               <input

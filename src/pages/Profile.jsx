@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Award,
   ChevronRight,
@@ -13,6 +13,7 @@ import {
   Trophy,
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
+import { api } from '../lib/api'
 import { useLanguage } from '../lib/i18n'
 import { Avatar, Badge, Modal, Pill, SectionTitle } from '../components/ui'
 import { Emblem } from '../components/Logo'
@@ -102,6 +103,18 @@ export function Profile({ onOpenAccount }) {
   const me = app.me
   const mvpTotal = me.mvps + app.history.filter((h) => h.votedFor === me.id).length
   const reliability = Math.min(99, me.reliability)
+  const [teams, setTeams] = useState([])
+  const [teamName, setTeamName] = useState('')
+  const [teamMembers, setTeamMembers] = useState('')
+  const [inviteTeamId, setInviteTeamId] = useState('')
+  const [inviteMatchId, setInviteMatchId] = useState('')
+
+  const loadTeams = () => {
+    api.listTeams().then((d) => setTeams(d?.teams || [])).catch(() => {})
+  }
+  useEffect(() => {
+    loadTeams()
+  }, [])
 
   return (
     <div className="pb-6">
@@ -239,6 +252,8 @@ export function Profile({ onOpenAccount }) {
             { icon: Footprints, label: 'Dominant foot', value: me.foot },
             { icon: Award, label: 'On Matchday since', value: me.since },
             { icon: Shield, label: 'Games completed', value: `${me.matches} matches` },
+            { icon: Star, label: 'Skill rating', value: me.skillRating ? `${Number(me.skillRating).toFixed(1)}/5` : '—' },
+            { icon: Footprints, label: 'Preferred positions', value: (me.preferredPositions || []).join(', ') || me.position },
           ].map(({ icon: Icon, label, value }) => (
             <div key={label} className="flex items-center gap-3 px-3.5 py-3">
               <Icon size={14} className="text-emerald-400/80" />
@@ -249,6 +264,72 @@ export function Profile({ onOpenAccount }) {
           ))}
         </div>
       </div>
+
+      <div className="mt-5">
+        <SectionTitle>My teams</SectionTitle>
+        <div className="glass rounded-2xl p-3.5 space-y-3">
+          <div className="flex gap-2">
+            <input
+              value={teamName}
+              onChange={(e) => setTeamName(e.target.value)}
+              placeholder="Team name"
+              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[12px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
+            />
+            <input
+              value={teamMembers}
+              onChange={(e) => setTeamMembers(e.target.value)}
+              placeholder="Member ids (comma)"
+              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[12px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
+            />
+            <button
+              onClick={async () => {
+                if (!teamName.trim()) return
+                const ids = teamMembers.split(',').map((s) => s.trim()).filter(Boolean)
+                await app.createTeam?.(teamName.trim(), ids)
+                // fallback direct api
+                try { await api.createTeam(teamName.trim(), ids) } catch {}
+                setTeamName('')
+                setTeamMembers('')
+                loadTeams()
+              }}
+              className="rounded-xl bg-emerald-500/20 px-3 py-2 text-[10px] font-bold text-emerald-300"
+            >
+              Create
+            </button>
+          </div>
+          {teams.map((team) => (
+            <div key={team.id} className="rounded-xl border border-white/[0.06] bg-black/20 p-2.5">
+              <p className="text-[12px] font-semibold text-white">{team.name}</p>
+              <p className="text-[9.5px] text-white/40">{team.memberIds?.length || 0} members</p>
+              <div className="mt-2 flex gap-2">
+                <select
+                  value={inviteMatchId}
+                  onChange={(e) => setInviteMatchId(e.target.value)}
+                  className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-[10px] text-white"
+                >
+                  <option value="">Select match</option>
+                  {app.matches.filter((m) => m.hostId === app.me.id).map((m) => (
+                    <option key={m.id} value={m.id}>{m.venue}</option>
+                  ))}
+                </select>
+                <button
+                  onClick={async () => {
+                    if (!inviteMatchId) return
+                    await api.inviteTeamToMatch(team.id, inviteMatchId)
+                    app.showToast?.('Team invited')
+                    loadTeams()
+                  }}
+                  className="rounded-xl bg-emerald-500/20 px-3 py-1.5 text-[10px] font-bold text-emerald-300"
+                >
+                  Invite
+                </button>
+              </div>
+            </div>
+          ))}
+          {teams.length === 0 && <p className="text-[11px] text-white/40">No teams yet.</p>}
+        </div>
+      </div>
+
     </div>
   )
 }

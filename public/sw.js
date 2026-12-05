@@ -1,5 +1,5 @@
 /* Matchday service worker — offline app shell + push notifications */
-const CACHE = 'matchday-shell-v1'
+const CACHE = 'matchday-shell-v2'
 const SHELL = [
   '/',
   '/index.html',

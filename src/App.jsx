@@ -27,6 +27,17 @@ function Shell() {
   const [tab, setTab] = useState('explore')
   const [overlay, setOverlay] = useState(null)
   const [city, setCity] = useState(() => localStorage.getItem('matchday.city') || 'Casablanca')
+  const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true))
+  useEffect(() => {
+    const onOnline = () => setOnline(true)
+    const onOffline = () => setOnline(false)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+    return () => {
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+    }
+  }, [])
 
   const changeCity = (next) => {
     setCity(next)
@@ -71,6 +82,12 @@ function Shell() {
       <div className="relative mx-auto flex h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden bg-[#0B0F19] sm:h-[min(900px,calc(100dvh-3rem))] sm:rounded-[2.5rem] sm:border sm:border-white/10 sm:shadow-[0_40px_90px_-30px_rgba(0,0,0,0.95)]">
         <div className="pointer-events-none absolute -top-28 left-1/2 z-0 h-64 w-64 -translate-x-1/2 rounded-full bg-emerald-500/20 blur-[80px]" />
         <div className="pointer-events-none absolute bottom-24 -right-16 z-0 h-48 w-48 rounded-full bg-emerald-700/10 blur-[70px]" />
+
+        {!online && (
+          <div className="relative z-20 mx-4 mt-2 rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-center text-[11px] font-semibold text-amber-200">
+            You are offline — showing cached data. Changes will sync when you reconnect.
+          </div>
+        )}
 
         {overlay ? (
           overlay.type === 'lobby' ? (
