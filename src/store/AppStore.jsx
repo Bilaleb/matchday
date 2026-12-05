@@ -455,22 +455,38 @@ export function AppProvider({ children }) {
     }
   }, [refresh, flush])
 
+  const enterApp = useCallback(async () => {
+    queueRef.current = []
+    persistQueue()
+    authRef.current = 'signedIn'
+    setAuth((current) => ({ ...current, status: 'signedIn', offline: false }))
+    setSyncStatus('connecting')
+    await refresh()
+  }, [persistQueue, refresh])
+
   const signIn = useCallback(
-    async ({ mode, username, password, name, position }) => {
-      const data =
-        mode === 'signup'
-          ? await api.signup({ username, password, name, position })
-          : await api.login({ username, password })
-      queueRef.current = []
-      persistQueue()
-      authRef.current = 'signedIn'
-      setAuth((current) => ({ ...current, status: 'signedIn', offline: false }))
-      setSyncStatus('connecting')
-      await refresh()
+    async ({ username, password }) => {
+      const data = await api.login({ username, password })
+      await enterApp()
       return data
     },
-    [persistQueue, refresh],
+    [enterApp],
   )
+
+  const startSignup = useCallback((account) => api.startSignup(account), [])
+
+  const finishSignup = useCallback(
+    async (payload) => {
+      const data = await api.verifySignup(payload)
+      await enterApp()
+      return data
+    },
+    [enterApp],
+  )
+
+  const requestPasswordReset = useCallback((payload) => api.forgotPassword(payload), [])
+
+  const resetPassword = useCallback((payload) => api.resetPassword(payload), [])
 
   const logout = useCallback(async () => {
     try {
@@ -490,6 +506,14 @@ export function AppProvider({ children }) {
   const changePassword = useCallback(async (passwords) => {
     const data = await api.changePassword(passwords)
     if (data?.state) dispatch({ type: 'HYDRATE', payload: data.state })
+  }, [])
+
+  const startEmailChange = useCallback((payload) => api.startEmailChange(payload), [])
+
+  const confirmEmailChange = useCallback(async (payload) => {
+    const data = await api.confirmEmailChange(payload)
+    if (data?.state) dispatch({ type: 'HYDRATE', payload: data.state })
+    return data
   }, [])
 
   const value = useMemo(() => {
@@ -528,9 +552,15 @@ export function AppProvider({ children }) {
       pendingOps,
       auth,
       signIn,
+      startSignup,
+      finishSignup,
+      requestPasswordReset,
+      resetPassword,
       logout,
       updateProfile,
       changePassword,
+      startEmailChange,
+      confirmEmailChange,
       showToast,
       clearToast: () => setToast(null),
       joinMatch: (matchId, role) =>
@@ -619,7 +649,24 @@ export function AppProvider({ children }) {
         }),
       dismissInstall: () => dispatch({ type: 'DISMISS_INSTALL' }),
     }
-  }, [state, toast, syncStatus, pendingOps, auth, send, signIn, logout, updateProfile, changePassword])
+  }, [
+    state,
+    toast,
+    syncStatus,
+    pendingOps,
+    auth,
+    send,
+    signIn,
+    startSignup,
+    finishSignup,
+    requestPasswordReset,
+    resetPassword,
+    logout,
+    updateProfile,
+    changePassword,
+    startEmailChange,
+    confirmEmailChange,
+  ])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }

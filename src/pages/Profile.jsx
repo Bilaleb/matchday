@@ -7,6 +7,7 @@ import {
   Heart,
   KeyRound,
   LogOut,
+  Mail,
   MapPin,
   Medal,
   Pencil,
@@ -108,6 +109,11 @@ export function Profile() {
   const [pwSaving, setPwSaving] = useState(false)
   const [pwError, setPwError] = useState('')
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirm: '' })
+  const [emailOpen, setEmailOpen] = useState(false)
+  const [emailSaving, setEmailSaving] = useState(false)
+  const [emailError, setEmailError] = useState('')
+  const [emailNotice, setEmailNotice] = useState('')
+  const [emailForm, setEmailForm] = useState({ email: '', password: '', code: '', step: 'email' })
   const [form, setForm] = useState({
     name: '',
     position: 'MID',
@@ -160,6 +166,52 @@ export function Profile() {
       setPwError(failure?.message || 'Could not update your password')
     } finally {
       setPwSaving(false)
+    }
+  }
+
+  const openEmail = () => {
+    setEmailForm({ email: '', password: '', code: '', step: 'email' })
+    setEmailError('')
+    setEmailNotice('')
+    setEmailOpen(true)
+  }
+
+  const sendEmailCode = async (event) => {
+    event.preventDefault()
+    if (emailSaving) return
+    setEmailError('')
+    setEmailSaving(true)
+    try {
+      const result = await app.startEmailChange({
+        email: emailForm.email,
+        password: emailForm.password,
+      })
+      setEmailForm((current) => ({ ...current, step: 'code', code: '' }))
+      setEmailNotice(
+        result?.emailDelivered
+          ? `We sent a 6-digit code to ${result.email}.`
+          : `Email delivery is not configured yet — the code for ${result.email} is in the server log.`,
+      )
+    } catch (failure) {
+      setEmailError(failure?.message || 'Could not send the code')
+    } finally {
+      setEmailSaving(false)
+    }
+  }
+
+  const confirmEmailCode = async (event) => {
+    event.preventDefault()
+    if (emailSaving) return
+    setEmailError('')
+    setEmailSaving(true)
+    try {
+      await app.confirmEmailChange({ code: emailForm.code })
+      app.showToast('Email updated')
+      setEmailOpen(false)
+    } catch (failure) {
+      setEmailError(failure?.message || 'Could not confirm that code')
+    } finally {
+      setEmailSaving(false)
     }
   }
 
@@ -341,6 +393,23 @@ export function Profile() {
               <span className="block text-[12px] font-semibold text-white">Edit profile</span>
               <span className="block text-[10px] text-white/40">
                 Name, position, foot, neighborhood and bio
+              </span>
+            </span>
+            <ChevronRight size={14} className="text-white/25" />
+          </button>
+          <button
+            onClick={openEmail}
+            className="flex w-full items-center gap-3 p-3.5 text-left transition hover:bg-white/[0.03]"
+          >
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06] text-white/60">
+              <Mail size={14} />
+            </span>
+            <span className="flex-1">
+              <span className="block text-[12px] font-semibold text-white">
+                {me.email ? 'Change email' : 'Add email'}
+              </span>
+              <span className="block text-[10px] text-white/40">
+                {me.email || 'Needed to reset your password'}
               </span>
             </span>
             <ChevronRight size={14} className="text-white/25" />
@@ -564,6 +633,115 @@ export function Profile() {
               : 'Your Google sign-in keeps working after you set a password.'}
           </p>
         </form>
+      </Modal>
+
+      <Modal open={emailOpen} onClose={() => setEmailOpen(false)} title={me.email ? 'Change email' : 'Add email'}>
+        {emailForm.step === 'email' ? (
+          <form onSubmit={sendEmailCode} className="space-y-3">
+            <label className="block">
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+                New email address
+              </span>
+              <input
+                type="email"
+                value={emailForm.email}
+                onChange={(event) => setEmailForm({ ...emailForm, email: event.target.value })}
+                maxLength={254}
+                className={fieldClass}
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="you@example.com"
+              />
+            </label>
+
+            {me.hasPassword && (
+              <label className="block">
+                <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+                  Current password
+                </span>
+                <input
+                  type="password"
+                  value={emailForm.password}
+                  onChange={(event) => setEmailForm({ ...emailForm, password: event.target.value })}
+                  className={fieldClass}
+                  autoComplete="current-password"
+                  placeholder="Confirm it's you"
+                />
+              </label>
+            )}
+
+            {emailError && (
+              <p className="rounded-xl border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+                {emailError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={emailSaving}
+              className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-[12px] font-bold text-[#04130d] disabled:opacity-60"
+            >
+              {emailSaving ? 'Sending…' : 'Send verification code'}
+            </button>
+            <p className="px-1 text-center text-[9px] leading-relaxed text-white/25">
+              We email a code to the new address before it replaces {me.email ? 'your current one' : 'anything'}. Your old address is told when it changes.
+            </p>
+          </form>
+        ) : (
+          <form onSubmit={confirmEmailCode} className="space-y-3">
+            {emailNotice && (
+              <p className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-[11px] leading-relaxed text-emerald-100">
+                {emailNotice}
+              </p>
+            )}
+
+            <label className="block">
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+                Verification code
+              </span>
+              <input
+                value={emailForm.code}
+                onChange={(event) =>
+                  setEmailForm({
+                    ...emailForm,
+                    code: event.target.value.replace(/\D/g, '').slice(0, 6),
+                  })
+                }
+                inputMode="numeric"
+                maxLength={6}
+                className={`${fieldClass} tracking-[0.3em]`}
+                autoComplete="one-time-code"
+                placeholder="6-digit code"
+              />
+            </label>
+
+            {emailError && (
+              <p className="rounded-xl border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+                {emailError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={emailSaving}
+              className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-[12px] font-bold text-[#04130d] disabled:opacity-60"
+            >
+              {emailSaving ? 'Confirming…' : 'Confirm email'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEmailForm((current) => ({ ...current, step: 'email', code: '' }))
+                setEmailError('')
+                setEmailNotice('')
+              }}
+              className="w-full py-1 text-center text-[10.5px] font-semibold text-white/45"
+            >
+              Use a different email
+            </button>
+          </form>
+        )}
       </Modal>
     </div>
   )

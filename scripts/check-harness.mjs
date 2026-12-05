@@ -34,6 +34,17 @@ export async function startTestServer() {
   process.env.MATCHDAY_DB = dbPath
   for (const key of TURSO_KEYS) delete process.env[key]
 
+  // Codes are only logged when SMTP is not configured. Capture those lines so
+  // the checks can complete a signup or a password reset without a mailbox.
+  const sentCodes = []
+  const originalWarn = console.warn
+  console.warn = (...args) => {
+    const text = args.map(String).join(' ')
+    const match = text.match(/code for \S+ is (\d{6})/)
+    if (match) sentCodes.push(match[1])
+    originalWarn(...args)
+  }
+
   const store = await import('../server/db.js')
   const { handleRequest } = await import('../server/index.js')
 
@@ -68,12 +79,25 @@ export async function startTestServer() {
   }
 
   async function close() {
+    console.warn = originalWarn
     await new Promise((resolve) => server.close(resolve))
     await store.closeDb?.()
     removeDb()
   }
 
-  return { origin, dbPath, call, close, store }
+  const lastCode = () => sentCodes[sentCodes.length - 1]
+
+  // Starts a signup and confirms the code from the captured log, returning the
+  // same shape as a direct POST (201 + session cookie).
+  async function signup(body) {
+    const started = await call('POST', '/api/auth/signup', { body })
+    if (started.status !== 200) return started
+    return call('POST', '/api/auth/signup/verify', {
+      body: { signupId: started.json?.signupId, code: lastCode() },
+    })
+  }
+
+  return { origin, dbPath, call, close, store, sentCodes, lastCode, signup }
 }
 
 export function useChecks() {

@@ -113,7 +113,12 @@ const WRITE_RULES = [
   [/^\/api\/matches$/, 'create-match', 5, 60_000],
   [/^\/api\/auth\/login$/, 'login', 10, 60_000],
   [/^\/api\/auth\/signup$/, 'signup', 5, 60_000],
+  [/^\/api\/auth\/signup\/verify$/, 'signup-verify', 10, 60_000],
   [/^\/api\/auth\/password$/, 'password', 5, 60_000],
+  [/^\/api\/auth\/password\/forgot$/, 'password-forgot', 5, 60_000],
+  [/^\/api\/auth\/password\/reset$/, 'password-reset', 10, 60_000],
+  [/^\/api\/auth\/email$/, 'email-change', 5, 60_000],
+  [/^\/api\/auth\/email\/verify$/, 'email-change-verify', 10, 60_000],
   [/^\/api\//, 'write', 60, 10_000],
 ]
 const writeHits = new Map()
@@ -317,10 +322,32 @@ const routes = [
     'POST',
     /^\/api\/auth\/signup$/,
     async (req, res, match, { body }) => {
-      const session = await auth.signup(body)
+      const pending = await auth.startSignup(body)
+      sendJson(res, 200, pending)
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/auth\/signup\/verify$/,
+    async (req, res, match, { body }) => {
+      const session = await auth.verifySignup(body)
       setSessionCookie(req, res, session.token)
       const state = await store.bootstrap(session.playerId)
       sendJson(res, 201, { me: state?.me || null })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/auth\/password\/forgot$/,
+    async (req, res, match, { body }) => {
+      sendJson(res, 200, await auth.startPasswordReset(body))
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/auth\/password\/reset$/,
+    async (req, res, match, { body }) => {
+      sendJson(res, 200, await auth.resetPassword(body))
     },
   ],
   [
@@ -348,6 +375,21 @@ const routes = [
     async (req, res, match, { body, playerId }) => {
       await auth.changePassword(playerId, body, sessionToken(req))
       sendJson(res, 200, { state: await store.bootstrap(playerId) })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/auth\/email$/,
+    async (req, res, match, { body, playerId }) => {
+      sendJson(res, 200, await auth.startEmailChange(playerId, body))
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/auth\/email\/verify$/,
+    async (req, res, match, { body, playerId }) => {
+      const result = await auth.confirmEmailChange(playerId, body)
+      sendJson(res, 200, { ...result, state: await store.bootstrap(playerId) })
     },
   ],
   ['GET', /^\/api\/auth\/google$/, async (req, res) => startGoogleSignIn(req, res)],
@@ -498,7 +540,8 @@ const routes = [
 const BODY_METHODS = new Set(['POST', 'PATCH'])
 
 // Auth routes that must work without an existing session.
-const PUBLIC_AUTH = /^\/api\/auth\/(me|signup|login|logout|google|google\/callback)$/
+const PUBLIC_AUTH =
+  /^\/api\/auth\/(me|signup|signup\/verify|login|logout|google|google\/callback|password\/forgot|password\/reset)$/
 
 async function tryStatic(req, res, pathname) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false

@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Eye, EyeOff, Loader2, Lock, ShieldCheck, User } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  Mail,
+  ShieldCheck,
+  User,
+} from 'lucide-react'
 import { useApp } from '../store/AppStore'
 import { googleSignInUrl } from '../lib/api'
 import { Wordmark } from '../components/Logo'
@@ -8,6 +18,18 @@ const POSITIONS = ['GK', 'DEF', 'MID', 'FWD']
 
 const inputClass =
   'w-full rounded-xl border border-white/10 bg-white/[0.05] py-2.5 pl-9 pr-10 text-[12.5px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none'
+
+const HEADINGS = {
+  login: ['Back on the pitch', 'Sign in to pick up your lobbies, chats and match history.'],
+  signup: [
+    'Claim your kit',
+    'Create a Matchday account to host games and chat with local players.',
+  ],
+  verify: ['Check your email', 'Enter the 6-digit code we emailed you to finish creating your account.'],
+  forgot: ['Forgot your password?', 'Enter the email on your account and we will send you a reset code.'],
+  'forgot-code': ['Enter your reset code', 'Check your inbox, then choose a new password.'],
+  'forgot-done': ['Password updated', 'You can sign in again with your new password.'],
+}
 
 function GoogleMark() {
   return (
@@ -35,12 +57,18 @@ function GoogleMark() {
 export function AuthScreen() {
   const app = useApp()
   const [mode, setMode] = useState('login')
+  const [view, setView] = useState('auth')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
   const [position, setPosition] = useState('MID')
+  const [code, setCode] = useState('')
+  const [newPassword, setNewPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [pending, setPending] = useState(null)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -58,13 +86,12 @@ export function AuthScreen() {
     }
   }, [])
 
-  const submit = async (event) => {
-    event.preventDefault()
+  const perform = async (task) => {
     if (busy) return
     setError('')
     setBusy(true)
     try {
-      await app.signIn({ mode, username, password, name, position })
+      await task()
     } catch (failure) {
       setError(failure?.message || 'Something went wrong — try again.')
     } finally {
@@ -72,10 +99,104 @@ export function AuthScreen() {
     }
   }
 
+  const submit = (event) => {
+    event.preventDefault()
+    if (view === 'auth') {
+      return perform(async () => {
+        if (mode === 'signup') {
+          const result = await app.startSignup({ username, password, name, position, email })
+          setPending(result)
+          setCode('')
+          setView('verify')
+          setNotice(`We sent a 6-digit code to ${result.email}.`)
+          if (!result.emailDelivered) {
+            setError(
+              'Email delivery is not configured on this server yet, so the code was written to the server log.',
+            )
+          }
+        } else {
+          await app.signIn({ username, password })
+        }
+      })
+    }
+
+    if (view === 'verify') {
+      return perform(async () => {
+        await app.finishSignup({ signupId: pending?.signupId, code })
+      })
+    }
+
+    if (view === 'forgot') {
+      return perform(async () => {
+        const result = await app.requestPasswordReset({ email })
+        setCode('')
+        setNewPassword('')
+        setView('forgot-code')
+        setNotice(`If that email has an account, a reset code is on its way to ${email.trim()}.`)
+        if (result?.sent && !result.emailDelivered) {
+          setError(
+            'Email delivery is not configured on this server yet, so the code was written to the server log.',
+          )
+        }
+      })
+    }
+
+    if (view === 'forgot-code') {
+      return perform(async () => {
+        await app.resetPassword({ email, code, newPassword })
+        setPassword('')
+        setNewPassword('')
+        setCode('')
+        setMode('login')
+        setView('forgot-done')
+        setNotice('Your password was updated. Sign in with the new one.')
+      })
+    }
+
+    return undefined
+  }
+
+  const resendCode = () =>
+    perform(async () => {
+      const result = await app.startSignup({ username, password, name, position, email })
+      setPending(result)
+      setCode('')
+      setNotice(`We sent a new code to ${result.email}.`)
+      setError(
+        result.emailDelivered
+          ? ''
+          : 'Email delivery is not configured on this server yet, so the code was written to the server log.',
+      )
+    })
+
+  const backToAuth = (nextMode) => {
+    if (nextMode) setMode(nextMode)
+    setView('auth')
+    setError('')
+    setNotice('')
+    setCode('')
+    setNewPassword('')
+  }
+
   const switchMode = (next) => {
     setMode(next)
     setError('')
+    setNotice('')
   }
+
+  const headingKey = view === 'auth' ? mode : view
+  const [heading, subheading] = HEADINGS[headingKey] || HEADINGS.login
+  const showForm = view !== 'forgot-done'
+  const submitLabel =
+    view === 'auth'
+      ? mode === 'login'
+        ? 'Sign in'
+        : 'Create account'
+      : view === 'verify'
+        ? 'Verify email'
+        : view === 'forgot'
+          ? 'Send reset code'
+          : 'Reset password'
 
   return (
     <div className="min-h-[100dvh] w-full sm:flex sm:items-center sm:justify-center sm:p-6">
@@ -86,150 +207,298 @@ export function AuthScreen() {
         <div className="relative z-10">
           <Wordmark />
           <h1 className="mt-6 font-display text-[26px] font-extrabold leading-tight tracking-tight text-white">
-            {mode === 'login' ? 'Back on the pitch' : 'Claim your kit'}
+            {heading}
           </h1>
-          <p className="mt-1.5 text-[11.5px] leading-relaxed text-white/45">
-            {mode === 'login'
-              ? 'Sign in to pick up your lobbies, chats and match history.'
-              : 'Create a Matchday account to host games and chat with local players.'}
-          </p>
+          <p className="mt-1.5 text-[11.5px] leading-relaxed text-white/45">{subheading}</p>
         </div>
 
-        <div className="relative z-10 mt-6 flex rounded-xl border border-white/10 bg-white/[0.04] p-1">
-          {[
-            { id: 'login', label: 'Sign in' },
-            { id: 'signup', label: 'Create account' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => switchMode(tab.id)}
-              className={`flex-1 rounded-lg py-2 text-[11.5px] font-semibold transition ${
-                mode === tab.id ? 'bg-emerald-500/20 text-emerald-200' : 'text-white/45'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        <form onSubmit={submit} className="relative z-10 mt-4 space-y-2.5">
-          {mode === 'signup' && (
-            <div className="relative">
-              <User size={14} className="absolute left-3 top-3 text-emerald-400/70" />
-              <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Display name (e.g. Youssef Amrani)"
-                maxLength={40}
-                className={inputClass}
-                autoComplete="name"
-              />
-            </div>
-          )}
-
-          <div className="relative">
-            <User size={14} className="absolute left-3 top-3 text-emerald-400/70" />
-            <input
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              placeholder="Username"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              maxLength={20}
-              className={inputClass}
-              autoComplete="username"
-            />
+        {view === 'auth' && (
+          <div className="relative z-10 mt-6 flex rounded-xl border border-white/10 bg-white/[0.04] p-1">
+            {[
+              { id: 'login', label: 'Sign in' },
+              { id: 'signup', label: 'Create account' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => switchMode(tab.id)}
+                className={`flex-1 rounded-lg py-2 text-[11.5px] font-semibold transition ${
+                  mode === tab.id ? 'bg-emerald-500/20 text-emerald-200' : 'text-white/45'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
+        )}
 
-          <div className="relative">
-            <Lock size={14} className="absolute left-3 top-3 text-emerald-400/70" />
-            <input
-              type={showPassword ? 'text' : 'password'}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Password (8+ characters)"
-              maxLength={200}
-              className={inputClass}
-              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((value) => !value)}
-              className="absolute right-2.5 top-2.5 text-white/40"
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-            >
-              {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-            </button>
-          </div>
-
-          {mode === 'signup' && (
-            <div>
-              <p className="mb-1.5 px-0.5 text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-                Preferred position
-              </p>
-              <div className="flex gap-1.5">
-                {POSITIONS.map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => setPosition(option)}
-                    className={`flex-1 rounded-lg border py-2 text-[11px] font-bold transition ${
-                      position === option
-                        ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-300'
-                        : 'border-white/[0.08] bg-white/[0.03] text-white/50'
-                    }`}
-                  >
-                    {option}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {error && (
-            <p className="rounded-xl border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-[11px] leading-relaxed text-rose-200">
-              {error}
-            </p>
-          )}
-
+        {view !== 'auth' && view !== 'forgot-done' && (
           <button
-            type="submit"
-            disabled={busy}
-            className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-[12.5px] font-bold text-[#04130d] shadow-[0_14px_30px_-12px_rgba(16,185,129,0.9)] disabled:opacity-60"
+            type="button"
+            onClick={() => backToAuth(view === 'verify' ? 'signup' : 'login')}
+            className="relative z-10 mt-5 flex w-fit items-center gap-1.5 text-[11px] font-semibold text-white/45"
           >
-            {busy ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}
-            {mode === 'login' ? 'Sign in' : 'Create account'}
+            <ArrowLeft size={13} />
+            {view === 'verify' ? 'Edit account details' : 'Back to sign in'}
           </button>
-        </form>
+        )}
 
-        <div className="relative z-10 my-4 flex items-center gap-3">
-          <span className="h-px flex-1 bg-white/10" />
-          <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/25">
-            or
-          </span>
-          <span className="h-px flex-1 bg-white/10" />
-        </div>
+        {notice && view !== 'forgot-done' && !error && (
+          <p className="relative z-10 mt-4 rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-[11px] leading-relaxed text-emerald-100">
+            {notice}
+          </p>
+        )}
 
-        {app.auth.googleEnabled ? (
-          <a
-            href={googleSignInUrl}
-            className="relative z-10 flex w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.06] py-3 text-[12px] font-semibold text-white/85"
-          >
-            <GoogleMark /> Continue with Google
-          </a>
+        {showForm ? (
+          <form onSubmit={submit} className="relative z-10 mt-4 space-y-2.5">
+            {view === 'auth' && mode === 'signup' && (
+              <div className="relative">
+                <User size={14} className="absolute left-3 top-3 text-emerald-400/70" />
+                <input
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Display name (e.g. Youssef Amrani)"
+                  maxLength={40}
+                  className={inputClass}
+                  autoComplete="name"
+                />
+              </div>
+            )}
+
+            {(view === 'auth' || view === 'verify') && (
+              <div className="relative">
+                <User size={14} className="absolute left-3 top-3 text-emerald-400/70" />
+                <input
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  placeholder="Username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  maxLength={20}
+                  readOnly={view !== 'auth'}
+                  className={`${inputClass} ${view !== 'auth' ? 'opacity-60' : ''}`}
+                  autoComplete="username"
+                />
+              </div>
+            )}
+
+            {(view === 'auth' && mode === 'signup') || view === 'forgot' ? (
+              <div className="relative">
+                <Mail size={14} className="absolute left-3 top-3 text-emerald-400/70" />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="Email address"
+                  maxLength={254}
+                  className={inputClass}
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                />
+              </div>
+            ) : null}
+
+            {view === 'auth' && (
+              <div className="relative">
+                <Lock size={14} className="absolute left-3 top-3 text-emerald-400/70" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Password (8+ characters)"
+                  maxLength={200}
+                  className={inputClass}
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((value) => !value)}
+                  className="absolute right-2.5 top-2.5 text-white/40"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            )}
+
+            {view === 'auth' && mode === 'login' && (
+              <div className="-mt-0.5 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError('')
+                    setNotice('')
+                    setEmail(username.includes('@') ? username : '')
+                    setView('forgot')
+                  }}
+                  className="text-[10.5px] font-semibold text-emerald-300/80"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            )}
+
+            {view === 'verify' && (
+              <div className="relative">
+                <ShieldCheck size={14} className="absolute left-3 top-3 text-emerald-400/70" />
+                <input
+                  value={code}
+                  onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="6-digit code"
+                  inputMode="numeric"
+                  maxLength={6}
+                  className={`${inputClass} tracking-[0.3em]`}
+                  autoComplete="one-time-code"
+                  autoFocus
+                />
+              </div>
+            )}
+
+            {view === 'forgot-code' && (
+              <>
+                <p className="px-1 text-[10.5px] leading-relaxed text-white/40">
+                  Code sent to <span className="font-semibold text-white/70">{email.trim()}</span>
+                </p>
+                <div className="relative">
+                  <ShieldCheck size={14} className="absolute left-3 top-3 text-emerald-400/70" />
+                  <input
+                    value={code}
+                    onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="6-digit code"
+                    inputMode="numeric"
+                    maxLength={6}
+                    className={`${inputClass} tracking-[0.3em]`}
+                    autoComplete="one-time-code"
+                    autoFocus
+                  />
+                </div>
+                <div className="relative">
+                  <Lock size={14} className="absolute left-3 top-3 text-emerald-400/70" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    placeholder="New password (8+ characters)"
+                    maxLength={200}
+                    className={inputClass}
+                    autoComplete="new-password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((value) => !value)}
+                    className="absolute right-2.5 top-2.5 text-white/40"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {view === 'auth' && mode === 'signup' && (
+              <div>
+                <p className="mb-1.5 px-0.5 text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+                  Preferred position
+                </p>
+                <div className="flex gap-1.5">
+                  {POSITIONS.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => setPosition(option)}
+                      className={`flex-1 rounded-lg border py-2 text-[11px] font-bold transition ${
+                        position === option
+                          ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-300'
+                          : 'border-white/[0.08] bg-white/[0.03] text-white/50'
+                      }`}
+                    >
+                      {option}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {error && (
+              <p className="rounded-xl border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-[11px] leading-relaxed text-rose-200">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-[12.5px] font-bold text-[#04130d] shadow-[0_14px_30px_-12px_rgba(16,185,129,0.9)] disabled:opacity-60"
+            >
+              {busy ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}
+              {submitLabel}
+            </button>
+
+            {view === 'verify' && (
+              <button
+                type="button"
+                onClick={resendCode}
+                disabled={busy}
+                className="w-full py-1 text-center text-[10.5px] font-semibold text-white/45 disabled:opacity-60"
+              >
+                Didn’t get it? Send a new code
+              </button>
+            )}
+
+            {view === 'forgot-code' && (
+              <button
+                type="button"
+                onClick={() => backToAuth('login')}
+                disabled={busy}
+                className="w-full py-1 text-center text-[10.5px] font-semibold text-white/45 disabled:opacity-60"
+              >
+                Use a different email
+              </button>
+            )}
+          </form>
         ) : (
           <button
             type="button"
-            onClick={() =>
-              setError(
-                'Google sign-in is not configured on this server yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to enable it.',
-              )
-            }
-            className="relative z-10 flex w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.03] py-3 text-[12px] font-semibold text-white/40"
+            onClick={() => backToAuth('login')}
+            className="relative z-10 mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-[12.5px] font-bold text-[#04130d] shadow-[0_14px_30px_-12px_rgba(16,185,129,0.9)]"
           >
-            <GoogleMark /> Continue with Google
+            <ArrowRight size={15} />
+            Back to sign in
           </button>
+        )}
+
+        {view === 'auth' && (
+          <>
+            <div className="relative z-10 my-4 flex items-center gap-3">
+              <span className="h-px flex-1 bg-white/10" />
+              <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/25">
+                or
+              </span>
+              <span className="h-px flex-1 bg-white/10" />
+            </div>
+
+            {app.auth.googleEnabled ? (
+              <a
+                href={googleSignInUrl}
+                className="relative z-10 flex w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.06] py-3 text-[12px] font-semibold text-white/85"
+              >
+                <GoogleMark /> Continue with Google
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  setError(
+                    'Google sign-in is not configured on this server yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to enable it.',
+                  )
+                }
+                className="relative z-10 flex w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.03] py-3 text-[12px] font-semibold text-white/40"
+              >
+                <GoogleMark /> Continue with Google
+              </button>
+            )}
+          </>
         )}
 
         <p className="relative z-10 mt-4 flex items-start gap-1.5 px-1 text-[9.5px] leading-relaxed text-white/30">

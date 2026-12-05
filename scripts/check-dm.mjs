@@ -5,15 +5,21 @@
 
 import { startTestServer, useChecks } from './check-harness.mjs'
 
-const { call, close } = await startTestServer()
+const { call, close, signup } = await startTestServer()
 const { check, summary } = useChecks()
 
 try {
-  const a = await call('POST', '/api/auth/signup', {
-    body: { username: 'dmplayer_a', password: 'password123', name: 'Amina' },
+  const a = await signup({
+    username: 'dmplayer_a',
+    password: 'password123',
+    name: 'Amina',
+    email: 'dm_a@example.com',
   })
-  const b = await call('POST', '/api/auth/signup', {
-    body: { username: 'dmplayer_b', password: 'password123', name: 'Bilal' },
+  const b = await signup({
+    username: 'dmplayer_b',
+    password: 'password123',
+    name: 'Bilal',
+    email: 'dm_b@example.com',
   })
   check('both signups succeed', a.status === 201 && b.status === 201 && a.cookie && b.cookie, `${a.status}/${b.status}`)
   const A = a.json?.me?.id

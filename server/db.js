@@ -172,9 +172,66 @@ const SCHEMA = [
     created_at TEXT,
     expires_at TEXT
   )`,
+  // A signup waiting for its emailed verification code. The account is only
+  // created once the code is confirmed, so unverified emails never become players.
+  `CREATE TABLE IF NOT EXISTS signup_codes (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL,
+    email TEXT NOT NULL,
+    name TEXT,
+    position TEXT,
+    password_hash TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    attempts INTEGER DEFAULT 0,
+    created_at TEXT,
+    expires_at TEXT
+  )`,
+  // One active password-reset code per player.
+  `CREATE TABLE IF NOT EXISTS password_resets (
+    player_id TEXT PRIMARY KEY,
+    code_hash TEXT NOT NULL,
+    attempts INTEGER DEFAULT 0,
+    created_at TEXT,
+    expires_at TEXT
+  )`,
+  // A pending email change: the new address is emailed a code before it is used.
+  `CREATE TABLE IF NOT EXISTS email_changes (
+    player_id TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    attempts INTEGER DEFAULT 0,
+    created_at TEXT,
+    expires_at TEXT
+  )`,
+  // Failed code/password attempts, so lockouts survive reissued codes.
+  `CREATE TABLE IF NOT EXISTS auth_failures (
+    key TEXT PRIMARY KEY,
+    count INTEGER DEFAULT 0,
+    first_at TEXT,
+    last_at TEXT
+  )`,
+  // Every auth email sent, for cool-downs and the daily sending cap.
+  `CREATE TABLE IF NOT EXISTS email_sends (
+    id TEXT PRIMARY KEY,
+    purpose TEXT NOT NULL,
+    address TEXT NOT NULL,
+    sent_at TEXT NOT NULL
+  )`,
 ]
 
 for (const sql of SCHEMA) await query(sql)
+
+// Expired codes and stale sending/failure bookkeeping never need to linger.
+export async function pruneAuthTables() {
+  const now = new Date().toISOString()
+  const staleFailure = new Date(Date.now() - 60 * 60_000).toISOString()
+  const staleSend = new Date(Date.now() - 48 * 60 * 60_000).toISOString()
+  await run('DELETE FROM signup_codes WHERE expires_at < ?', now)
+  await run('DELETE FROM password_resets WHERE expires_at < ?', now)
+  await run('DELETE FROM email_changes WHERE expires_at < ?', now)
+  await run('DELETE FROM auth_failures WHERE last_at < ?', staleFailure)
+  await run('DELETE FROM email_sends WHERE sent_at < ?', staleSend)
+}
 
 // Databases created before accounts existed need the new credential columns.
 const playerColumns = new Set((await all('PRAGMA table_info(players)')).map((c) => c.name))
@@ -280,6 +337,7 @@ function mapPlayer(row) {
     neighborhood: row.neighborhood,
     since: row.since,
     bio: row.bio,
+    email: row.email || null,
     hasPassword: Boolean(row.password_hash),
     // Accounts created through Google pick a username, position and
     // neighbourhood on the first screen after signing in.

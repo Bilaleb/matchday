@@ -40,11 +40,17 @@ export const api = {
   request,
   bootstrap: () => request('/bootstrap'),
   session: () => request('/auth/me'),
-  signup: (account) => request('/auth/signup', { method: 'POST', body: account }),
+  startSignup: (account) => request('/auth/signup', { method: 'POST', body: account }),
+  verifySignup: (payload) => request('/auth/signup/verify', { method: 'POST', body: payload }),
   login: (account) => request('/auth/login', { method: 'POST', body: account }),
+  forgotPassword: (payload) => request('/auth/password/forgot', { method: 'POST', body: payload }),
+  resetPassword: (payload) => request('/auth/password/reset', { method: 'POST', body: payload }),
   logout: () => request('/auth/logout', { method: 'POST', body: {} }),
   changePassword: (passwords) =>
     request('/auth/password', { method: 'POST', body: passwords }),
+  startEmailChange: (payload) => request('/auth/email', { method: 'POST', body: payload }),
+  confirmEmailChange: (payload) =>
+    request('/auth/email/verify', { method: 'POST', body: payload }),
   updateProfile: (profile) => request('/profile', { method: 'PATCH', body: profile }),
   createMatch: (match) => request('/matches', { method: 'POST', body: match }),
   joinMatch: (matchId, role) =>

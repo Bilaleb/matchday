@@ -6,7 +6,7 @@
 
 import { startTestServer, useChecks } from './check-harness.mjs'
 
-const { call, close } = await startTestServer()
+const { call, close, signup } = await startTestServer()
 const { check, summary } = useChecks()
 
 const kickoff = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
@@ -26,14 +26,26 @@ const matchInput = {
 }
 
 try {
-  const host = await call('POST', '/api/auth/signup', {
-    body: { username: 'match_host', password: 'password123', name: 'Host Player', position: 'MID' },
+  const host = await signup({
+    username: 'match_host',
+    password: 'password123',
+    name: 'Host Player',
+    position: 'MID',
+    email: 'match_host@example.com',
   })
-  const guest = await call('POST', '/api/auth/signup', {
-    body: { username: 'match_guest', password: 'password123', name: 'Guest Player', position: 'DEF' },
+  const guest = await signup({
+    username: 'match_guest',
+    password: 'password123',
+    name: 'Guest Player',
+    position: 'DEF',
+    email: 'match_guest@example.com',
   })
-  const third = await call('POST', '/api/auth/signup', {
-    body: { username: 'match_third', password: 'password123', name: 'Third Player', position: 'FWD' },
+  const third = await signup({
+    username: 'match_third',
+    password: 'password123',
+    name: 'Third Player',
+    position: 'FWD',
+    email: 'match_third@example.com',
   })
   check(
     'three signups succeed',
