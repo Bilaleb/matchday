@@ -391,6 +391,14 @@ const routes = [
   ],
   [
     'POST',
+    /^\/api\/matches\/([\w-]+)\/guest$/,
+    async (req, res, match, { body, playerId }) => {
+      const state = await store.addGuestSpot(playerId, match[1], body)
+      sendJson(res, 201, { state })
+    },
+  ],
+  [
+    'POST',
     /^\/api\/matches\/([\w-]+)\/lock$/,
     async (req, res, match, { playerId }) => {
       const state = await store.lockSpot(playerId, match[1])

@@ -11,11 +11,13 @@ import {
   Medal,
   Pencil,
   Shield,
+  Smartphone,
   Trophy,
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
 import { Avatar, Badge, Modal, Pill, SectionTitle } from '../components/ui'
 import { Emblem } from '../components/Logo'
+import { openAddToHomeScreen } from '../components/InstallPrompt'
 import { dateLabel } from '../lib/utils'
 
 const RESULT_TONE = {
@@ -182,12 +184,12 @@ export function Profile() {
 
   return (
     <div className="pb-6">
-      <header className="sticky top-0 z-30 -mx-4 mb-4 border-b border-white/[0.06] bg-[#0B0F19]/90 px-4 pb-3 pt-4 backdrop-blur-xl">
-        <div className="flex items-center justify-between">
+      <header className="sticky top-0 z-30 -mx-4 mb-4 border-b border-white/[0.06] bg-[#0B0F19]/90 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl">
+        <div className="flex items-center justify-between gap-3">
           <h1 className="font-display text-[22px] font-bold tracking-tight text-white">Profile</h1>
           <button
             onClick={openEditor}
-            className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-semibold text-white/60"
+            className="flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-[10.5px] font-semibold text-white/70"
           >
             <Pencil size={11} className="text-emerald-400" /> Edit profile
           </button>
@@ -358,6 +360,23 @@ export function Profile() {
                 {me.hasPassword
                   ? 'Signs out your other devices'
                   : 'Add one so you can sign in without Google'}
+              </span>
+            </span>
+            <ChevronRight size={14} className="text-white/25" />
+          </button>
+          <button
+            onClick={openAddToHomeScreen}
+            className="flex w-full items-center gap-3 p-3.5 text-left transition hover:bg-white/[0.03]"
+          >
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06] text-white/60">
+              <Smartphone size={14} />
+            </span>
+            <span className="flex-1">
+              <span className="block text-[12px] font-semibold text-white">
+                Add to home screen
+              </span>
+              <span className="block text-[10px] text-white/40">
+                Step-by-step guide for your browser
               </span>
             </span>
             <ChevronRight size={14} className="text-white/25" />

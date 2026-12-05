@@ -1,142 +1,127 @@
 import { useEffect, useState } from 'react'
-import { Download, Share, Smartphone, X, Check } from 'lucide-react'
-import { useApp } from '../store/AppStore'
+import { Check, Download, MoreVertical, Share, Smartphone } from 'lucide-react'
 import { Emblem } from './Logo'
 import { Modal } from './ui'
 
+const DISMISS_KEY = 'matchday.a2hs.dismissed'
+
+// Lets other screens (the Profile account list) reopen the guide.
+export function openAddToHomeScreen() {
+  window.dispatchEvent(new Event('matchday:a2hs'))
+}
+
 export function InstallPrompt() {
-  const app = useApp()
-  const [deferred, setDeferred] = useState(null)
+  const [open, setOpen] = useState(false)
   const [standalone, setStandalone] = useState(false)
-  const [helpOpen, setHelpOpen] = useState(false)
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
 
   useEffect(() => {
     const media = window.matchMedia('(display-mode: standalone)')
-    setStandalone(media.matches || window.navigator.standalone === true)
-    const onChange = () => setStandalone(media.matches)
-    media.addEventListener?.('change', onChange)
-    return () => media.removeEventListener?.('change', onChange)
-  }, [])
+    const isStandalone = () => media.matches || window.navigator.standalone === true
 
-  useEffect(() => {
-    const onPrompt = (event) => {
-      event.preventDefault()
-      setDeferred(event)
+    setStandalone(isStandalone())
+    let dismissed = false
+    try {
+      dismissed = localStorage.getItem(DISMISS_KEY) === '1'
+    } catch {
+      /* storage unavailable — show the guide anyway */
     }
-    const onInstalled = () => {
-      setStandalone(true)
-      app.showToast('Matchday installed')
-    }
-    window.addEventListener('beforeinstallprompt', onPrompt)
-    window.addEventListener('appinstalled', onInstalled)
+
+    const timer =
+      !isStandalone() && !dismissed ? setTimeout(() => setOpen(true), 2500) : null
+    const show = () => setOpen(true)
+
+    window.addEventListener('matchday:a2hs', show)
     return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt)
-      window.removeEventListener('appinstalled', onInstalled)
+      clearTimeout(timer)
+      window.removeEventListener('matchday:a2hs', show)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  if (app.installDismissed || standalone) return null
-
-  const install = async () => {
-    if (!deferred) {
-      setHelpOpen(true)
-      return
+  const dismissForever = () => {
+    try {
+      localStorage.setItem(DISMISS_KEY, '1')
+    } catch {
+      /* ignore */
     }
-    deferred.prompt()
-    const choice = await deferred.userChoice
-    setDeferred(null)
-    if (choice.outcome === 'accepted') {
-      app.showToast('Installing Matchday…')
-      app.dismissInstall()
-    } else {
-      setHelpOpen(true)
-    }
+    setOpen(false)
   }
 
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
+  const steps = isIOS
+    ? [
+        'Open Matchday in Safari and tap the Share button at the bottom.',
+        'Scroll down and choose “Add to Home Screen”.',
+        'Tap Add — Matchday opens full screen, like an app.',
+      ]
+    : [
+        'Open the browser menu (⋮ in Chrome, … in Firefox).',
+        'Tap “Add to Home screen” — on some phones it says “Install app”.',
+        'Confirm — Matchday opens full screen from your home screen.',
+      ]
 
   return (
-    <>
-      <div className="absolute inset-x-3 bottom-[86px] z-40 anim-fade-up">
-        <div className="glass-strong flex items-center gap-3 rounded-2xl border-emerald-400/25 p-2.5 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.9)]">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/15">
-            <Emblem size={24} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[11.5px] font-bold text-white">Install Matchday App</p>
-            <p className="truncate text-[9.5px] text-white/45">
-              Full screen, one tap to your next pitch
-            </p>
-          </div>
-          <button
-            onClick={install}
-            className="shrink-0 rounded-lg bg-emerald-500 px-3 py-2 text-[10.5px] font-bold text-[#04130d]"
-          >
-            Install
-          </button>
-          <button
-            onClick={app.dismissInstall}
-            aria-label="Dismiss install banner"
-            className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-white/35 hover:text-white/70"
-          >
-            <X size={13} />
-          </button>
-        </div>
+    <Modal open={open} onClose={() => setOpen(false)} title="Add Matchday to your home screen">
+      <div className="flex items-start gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/15">
+          <Emblem size={24} />
+        </span>
+        <p className="text-[11px] leading-relaxed text-white/60">
+          {standalone
+            ? 'Matchday is already on your home screen. You are using the full-screen app right now.'
+            : 'No download, no app store. Add Matchday to your home screen and it opens full screen with one tap.'}
+        </p>
       </div>
 
-      <Modal open={helpOpen} onClose={() => setHelpOpen(false)} title="Add Matchday to your home screen">
-        <div className="flex items-start gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-emerald-500/15 text-emerald-300">
-            <Smartphone size={16} />
-          </span>
-          <p className="text-[11px] leading-relaxed text-white/55">
-            {isIOS
-              ? 'Safari does not allow one-tap installs. Add Matchday manually — it takes five seconds.'
-              : 'Your browser does not expose the install prompt yet. You can still add the app manually.'}
-          </p>
-        </div>
+      {!standalone && (
+        <>
+          <ol className="mt-3 space-y-2">
+            {steps.map((step, index) => (
+              <li
+                key={step}
+                className="flex items-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5"
+              >
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-500/15 text-[10px] font-bold text-emerald-300">
+                  {index + 1}
+                </span>
+                <span className="text-[11px] leading-relaxed text-white/70">{step}</span>
+              </li>
+            ))}
+          </ol>
 
-        <ol className="mt-3 space-y-2">
-          {(isIOS
-            ? [
-                'Tap the Share button in Safari',
-                'Scroll down and choose "Add to Home Screen"',
-                'Tap Add — Matchday opens full screen',
-              ]
-            : [
-                'Open the browser menu (three dots)',
-                'Choose "Install app" or "Add to Home screen"',
-                'Confirm — Matchday opens full screen',
-              ]
-          ).map((step, index) => (
-            <li
-              key={step}
-              className="flex items-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5"
-            >
-              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-500/15 text-[9px] font-bold text-emerald-300">
-                {index + 1}
-              </span>
-              <span className="text-[11px] text-white/70">{step}</span>
-            </li>
-          ))}
-        </ol>
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.07] px-3 py-2">
+            {isIOS ? (
+              <Share size={14} className="shrink-0 text-emerald-300" />
+            ) : (
+              <MoreVertical size={14} className="shrink-0 text-emerald-300" />
+            )}
+            <p className="text-[10px] leading-relaxed text-emerald-100/70">
+              {isIOS
+                ? 'The Share icon is the square with an arrow pointing up.'
+                : 'The menu sits in your browser’s top-right corner.'}
+            </p>
+          </div>
+        </>
+      )}
 
-        <div className="mt-3 flex items-center gap-2 text-[10px] text-white/35">
-          {isIOS ? <Share size={12} /> : <Download size={12} />}
-          <span>Works offline for match cards and chats you have opened.</span>
-        </div>
-
+      <div className="mt-4 flex gap-2">
         <button
-          onClick={() => {
-            app.dismissInstall()
-            setHelpOpen(false)
-          }}
-          className="mt-4 w-full rounded-xl bg-emerald-500/15 py-2.5 text-xs font-bold text-emerald-300"
+          onClick={() => setOpen(false)}
+          className="flex-1 rounded-xl border border-white/10 bg-white/[0.04] py-2.5 text-[11.5px] font-semibold text-white/65"
         >
-          <Check size={12} className="mr-1 inline" /> Got it
+          Not now
         </button>
-      </Modal>
-    </>
+        <button
+          onClick={dismissForever}
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500/15 py-2.5 text-[11.5px] font-bold text-emerald-300"
+        >
+          <Check size={13} /> Got it
+        </button>
+      </div>
+
+      <p className="mt-2 flex items-center justify-center gap-1.5 text-[9px] text-white/25">
+        {isIOS ? <Smartphone size={10} /> : <Download size={10} />}
+        Works offline for match cards and chats you have already opened.
+      </p>
+    </Modal>
   )
 }

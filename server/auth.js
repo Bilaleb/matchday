@@ -170,6 +170,18 @@ export async function updateProfile(playerId, input = {}) {
   const row = await get('SELECT * FROM players WHERE id = ?', playerId)
   if (!row) throw new HttpError(404, 'Player not found')
 
+  // Google accounts start without a username; the first-run screen asks for one.
+  let username = row.username
+  if (input.username !== undefined && input.username !== null) {
+    const handle = cleanUsername(input.username)
+    if (handle !== row.username) {
+      const taken = await get('SELECT 1 AS ok FROM players WHERE username = ? AND id != ?', handle,
+        playerId)
+      if (taken) throw new HttpError(409, 'That username is already taken')
+      username = handle
+    }
+  }
+
   const name = String(input.name ?? row.name ?? '').trim()
   if (!name) throw new HttpError(400, 'Display name is required')
   if (name.length > 40) throw new HttpError(400, 'Display name must be 40 characters or fewer')
@@ -186,7 +198,7 @@ export async function updateProfile(playerId, input = {}) {
   const foot = FEET.includes(input.foot) ? input.foot : row.foot
 
   await run(
-    'UPDATE players SET name = ?, position = ?, foot = ?, neighborhood = ?, bio = ? WHERE id = ?',
-    name, position, foot, neighborhood, bio, playerId,
+    'UPDATE players SET name = ?, position = ?, foot = ?, neighborhood = ?, bio = ?, username = ? WHERE id = ?',
+    name, position, foot, neighborhood, bio, username, playerId,
   )
 }

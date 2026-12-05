@@ -79,7 +79,7 @@ export function AuthScreen() {
 
   return (
     <div className="min-h-[100dvh] w-full sm:flex sm:items-center sm:justify-center sm:p-6">
-      <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden bg-[#0B0F19] px-5 pb-8 pt-10 sm:min-h-[min(900px,calc(100dvh-3rem))] sm:rounded-[2.5rem] sm:border sm:border-white/10 sm:shadow-[0_40px_90px_-30px_rgba(0,0,0,0.95)]">
+      <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden bg-[#0B0F19] px-5 pb-8 pt-[max(2.5rem,env(safe-area-inset-top))] sm:min-h-[min(900px,calc(100dvh-3rem))] sm:rounded-[2.5rem] sm:border sm:border-white/10 sm:shadow-[0_40px_90px_-30px_rgba(0,0,0,0.95)]">
         <div className="pointer-events-none absolute -top-28 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-emerald-500/20 blur-[80px]" />
         <div className="pointer-events-none absolute bottom-24 -right-16 h-48 w-48 rounded-full bg-emerald-700/10 blur-[70px]" />
 

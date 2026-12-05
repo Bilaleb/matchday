@@ -57,6 +57,9 @@ export function MatchCard({ match, squadsFor, onOpen, onJoin, joined, compact = 
         <div className="shrink-0 text-right">
           <p className="font-display text-lg font-bold leading-none text-white">{match.price}</p>
           <p className="mt-1 text-[9px] font-semibold uppercase tracking-wider text-white/40">MAD / player</p>
+          {match.fieldPrice > 0 && (
+            <p className="mt-0.5 text-[9px] text-white/35">{match.fieldPrice} MAD field</p>
+          )}
         </div>
       </div>
 

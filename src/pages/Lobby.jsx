@@ -9,17 +9,21 @@ import {
   Crown,
   Lock,
   MapPin,
+  Navigation,
   Send,
   Share2,
   Shield,
   Shirt,
   Sparkles,
+  UserPlus,
   Users,
+  Wallet,
   Zap,
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
-import { Avatar, Badge, Modal, ProgressBar } from '../components/ui'
+import { Avatar, Badge, Modal, Pill, ProgressBar } from '../components/ui'
 import { inviteUrl, shareInvite } from '../lib/share'
+import { mapsLink } from '../lib/geo'
 import { dayLabel, kickoffCountdown, money, timeLabel } from '../lib/utils'
 
 const QUICK_STATUSES = ['On my way', 'Bringing bibs', '5 mins late']
@@ -171,6 +175,9 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
   const match = app.matches.find((m) => m.id === matchId)
   const [tab, setTab] = useState(initialTab)
   const [payOpen, setPayOpen] = useState(false)
+  const [guestOpen, setGuestOpen] = useState(false)
+  const [guestName, setGuestName] = useState('')
+  const [guestRole, setGuestRole] = useState('MID')
   const [draft, setDraft] = useState('')
   const [paying, setPaying] = useState(false)
   const [card, setCard] = useState({ number: '4242 4242 4242 4242', expiry: '08/29', cvc: '123' })
@@ -181,6 +188,9 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
   const entries = match ? app.squadsFor(match) : []
   const openSlots = match ? Math.max(0, match.maxPlayers - match.squad.length) : 0
   const host = match ? app.playerById(match.hostId) : null
+  const guestUsed =
+    app.guestSpotUsed ||
+    Boolean(match?.squad.some((entry) => entry.addedBy === app.me.id && entry.guestName))
 
   useEffect(() => {
     if (match) app.markLobbyRead(match.id)
@@ -238,16 +248,28 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
     }, 900)
   }
 
+  const handleAddGuest = (event) => {
+    event.preventDefault()
+    const name = guestName.trim()
+    if (name.length < 2) return
+    app.addGuestSpot(match.id, name, guestRole)
+    setGuestOpen(false)
+    setGuestName('')
+    setGuestRole('MID')
+    setTab('lineup')
+    app.showToast(`${name} added — free guest spot`)
+  }
+
   return (
     <div className="pb-4">
-      <header className="sticky top-0 z-30 -mx-4 mb-3 border-b border-white/[0.06] bg-[#0B0F19]/90 px-4 py-3 backdrop-blur-xl">
-        <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-30 -mx-4 mb-3 border-b border-white/[0.06] bg-[#0B0F19]/95 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-xl">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={onBack}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white transition active:bg-white/15"
             aria-label="Back"
           >
-            <ArrowLeft size={16} />
+            <ArrowLeft size={17} />
           </button>
           <div className="min-w-0 flex-1">
             <p className="truncate font-display text-[15px] font-semibold leading-tight text-white">
@@ -259,10 +281,10 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
           </div>
           <button
             onClick={handleShare}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white transition active:bg-white/15"
             aria-label="Share invite"
           >
-            <Share2 size={15} />
+            <Share2 size={16} />
           </button>
         </div>
 
@@ -282,6 +304,17 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
             </div>
           ))}
         </div>
+
+        {match.lat != null && match.lng != null && (
+          <a
+            href={mapsLink(match.lat, match.lng)}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 flex items-center justify-center gap-1.5 rounded-lg border border-emerald-400/25 bg-emerald-500/10 py-2 text-[10.5px] font-semibold text-emerald-200"
+          >
+            <Navigation size={11} /> Open the pitch location in Maps
+          </a>
+        )}
       </header>
 
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -290,7 +323,8 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
             {match.skill}
           </Badge>
           <Badge tone="neutral">{match.format}</Badge>
-          <Badge tone="pitch">{money(match.price)}</Badge>
+          <Badge tone="pitch">{money(match.price)}/player</Badge>
+          {match.fieldPrice > 0 && <Badge tone="neutral">{money(match.fieldPrice)} field</Badge>}
         </div>
         <span className="whitespace-nowrap text-[10px] font-semibold text-emerald-300/90">
           {kickoffCountdown(match.kickoff)}
@@ -363,13 +397,14 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
                     {match.hostId === entry.playerId && (
                       <Crown size={11} className="shrink-0 text-amber-400" />
                     )}
+                    {entry.guest && <Badge tone="amber">Guest</Badge>}
                   </p>
                   <p className="text-[10px] text-white/45">
-                    {entry.role} · {entry.player.foot} foot
+                    {entry.role} · {entry.guest ? 'no account needed' : `${entry.player.foot} foot`}
                   </p>
                 </div>
                 <span className="flex items-center gap-1 rounded-lg border border-emerald-400/20 bg-emerald-500/10 px-1.5 py-1 text-[9.5px] font-bold text-emerald-300">
-                  <Shield size={9} /> {entry.player.reliability}%
+                  <Shield size={9} /> {entry.guest ? 'Free' : `${entry.player.reliability}%`}
                 </span>
               </div>
             ))}
@@ -396,6 +431,33 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
               <p className="pt-1 text-center text-[10px] text-white/35">
                 +{openSlots - 3} more open spots
               </p>
+            )}
+
+            {joined && openSlots > 0 && (
+              <button
+                onClick={() => setGuestOpen(true)}
+                disabled={guestUsed}
+                className={`flex w-full items-center gap-3 rounded-xl border p-2.5 text-left transition ${
+                  guestUsed
+                    ? 'border-white/[0.06] bg-white/[0.02] opacity-60'
+                    : 'border-emerald-400/30 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14]'
+                }`}
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-emerald-400/30 bg-emerald-500/10 text-emerald-300">
+                  <UserPlus size={15} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[12.5px] font-semibold text-emerald-100">
+                    {guestUsed ? 'Free guest spot used' : 'Add a friend without the app'}
+                  </span>
+                  <span className="block text-[10px] text-white/45">
+                    {guestUsed
+                      ? 'Each player gets one free guest spot'
+                      : 'No payment · pick their place — one free guest per player'}
+                  </span>
+                </span>
+                {!guestUsed && <ChevronRight size={14} className="shrink-0 text-emerald-300/60" />}
+              </button>
             )}
           </div>
 
@@ -581,8 +643,18 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
               {match.squad.find((s) => s.playerId === app.me.id)?.role || app.me.position} · {match.format}
             </span>
           </div>
+          <div className="mt-1.5 flex items-center justify-between text-[11px]">
+            <span className="text-white/50">Field price</span>
+            <span className="font-semibold text-white">
+              {match.fieldPrice > 0 ? money(match.fieldPrice) : '—'}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between text-[11px]">
+            <span className="text-white/50">Your share · {match.maxPlayers} players</span>
+            <span className="font-semibold text-white">{money(match.price)}</span>
+          </div>
           <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2.5">
-            <span className="text-[11px] font-semibold text-white/70">Total</span>
+            <span className="text-[11px] font-semibold text-white/70">You pay</span>
             <span className="font-display text-lg font-bold text-emerald-300">{money(match.price)}</span>
           </div>
         </div>
@@ -614,6 +686,57 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
             />
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        open={guestOpen}
+        onClose={() => setGuestOpen(false)}
+        title="Add a friend without the app"
+        footer={
+          <button
+            type="submit"
+            form="guest-spot-form"
+            disabled={guestName.trim().length < 2}
+            className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3.5 text-[13px] font-bold text-[#04130d] disabled:opacity-50"
+          >
+            Save the spot for free
+          </button>
+        }
+      >
+        <form id="guest-spot-form" onSubmit={handleAddGuest} className="space-y-3">
+          <div className="flex items-start gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.08] p-3">
+            <Wallet size={14} className="mt-0.5 shrink-0 text-emerald-300" />
+            <p className="text-[10.5px] leading-relaxed text-white/60">
+              Your guest gets a place in the lineup without paying and without an account.
+              It is free, and every player gets one guest spot in total.
+            </p>
+          </div>
+          <label className="block">
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+              Friend&apos;s name
+            </span>
+            <input
+              value={guestName}
+              onChange={(event) => setGuestName(event.target.value)}
+              maxLength={40}
+              autoFocus
+              className="w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-[12.5px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
+              placeholder="e.g. Youssef"
+            />
+          </label>
+          <div>
+            <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
+              Their position
+            </span>
+            <div className="flex gap-1.5">
+              {ROLES.map((role) => (
+                <Pill key={role} active={guestRole === role} onClick={() => setGuestRole(role)}>
+                  {role}
+                </Pill>
+              ))}
+            </div>
+          </div>
+        </form>
       </Modal>
 
     </div>

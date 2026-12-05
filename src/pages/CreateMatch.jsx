@@ -15,13 +15,18 @@ import {
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
 import { Badge, Pill } from '../components/ui'
+import { LocationMap } from '../components/LocationMap'
+import { formatCoords, mapsLink, reverseGeocode } from '../lib/geo'
 import { money, uid } from '../lib/utils'
 
-const FORMATS = [
-  { value: '5v5', max: 10 },
-  { value: '7v7', max: 14 },
-  { value: '11v11', max: 22 },
-]
+// Every balanced format from 5v5 to 11v11 (squad size is twice the format).
+const FORMATS = Array.from({ length: 7 }, (_, index) => {
+  const size = index + 5
+  return { value: `${size}v${size}`, max: size * 2 }
+})
+
+const splitShare = (total, players) =>
+  players > 0 ? Math.max(0, Math.round(Number(total) / players)) : 0
 const SKILLS = ['Casual', 'Balanced', 'Competitive']
 const DURATIONS = [60, 90]
 
@@ -56,14 +61,49 @@ export function CreateMatch({ city, onPublished }) {
   const [duration, setDuration] = useState(90)
   const [format, setFormat] = useState('7v7')
   const [maxPlayers, setMaxPlayers] = useState(14)
-  const [price, setPrice] = useState(70)
+  const [fieldPrice, setFieldPrice] = useState(150)
+  const [price, setPrice] = useState(splitShare(150, 14))
+  const [perPlayerManual, setPerPlayerManual] = useState(false)
   const [skill, setSkill] = useState('Balanced')
   const [visibility, setVisibility] = useState('public')
+  const [location, setLocation] = useState(null)
+  const [mapOpen, setMapOpen] = useState(false)
+  const [pinning, setPinning] = useState(false)
   const [error, setError] = useState('')
 
+  const chooseLocation = async (point) => {
+    setLocation(point)
+    setMapOpen(false)
+    if (!neighborhood.trim()) {
+      setPinning(true)
+      const place = await reverseGeocode(point.lat, point.lng)
+      if (place?.neighborhood) setNeighborhood(place.neighborhood)
+      setPinning(false)
+    }
+  }
+
+  // Picking a format and editing the squad size stay in sync: squad size is
+  // always twice the format, so 6v6 or 9v9 can never drift into a bad label.
+  const applySquadSize = (size) => {
+    const next = Math.min(22, Math.max(10, size))
+    setMaxPlayers(next)
+    setFormat(`${next / 2}v${next / 2}`)
+    if (!perPlayerManual) setPrice(splitShare(fieldPrice, next))
+  }
+
   const pickFormat = (value) => {
-    setFormat(value)
-    setMaxPlayers(FORMATS.find((f) => f.value === value)?.max || 14)
+    applySquadSize(FORMATS.find((f) => f.value === value)?.max || 14)
+  }
+
+  const changeFieldPrice = (delta) => {
+    const next = Math.min(100000, Math.max(0, fieldPrice + delta))
+    setFieldPrice(next)
+    if (!perPlayerManual) setPrice(splitShare(next, maxPlayers))
+  }
+
+  const changePrice = (delta) => {
+    setPerPlayerManual(true)
+    setPrice((n) => Math.min(1000, Math.max(0, n + delta)))
   }
 
   const kickoff = new Date(`${date}T${time || '20:00'}`)
@@ -71,6 +111,10 @@ export function CreateMatch({ city, onPublished }) {
   const publish = () => {
     if (!venue.trim() || !neighborhood.trim()) {
       setError('Add a pitch name and a neighborhood so players can find you.')
+      return
+    }
+    if (!location) {
+      setError('Pin the pitch on the map so players know exactly where to go.')
       return
     }
     if (Number.isNaN(kickoff.getTime())) {
@@ -89,11 +133,13 @@ export function CreateMatch({ city, onPublished }) {
       format,
       maxPlayers,
       price,
+      fieldPrice,
       skill,
       visibility,
       hostId: app.me.id,
       surface: 'Artificial turf',
-      coords: { x: 30 + Math.random() * 40, y: 30 + Math.random() * 40 },
+      lat: location.lat,
+      lng: location.lng,
       urgent: maxPlayers - 1 <= 5 ? ['Need more players'] : [],
       squad: [{ playerId: app.me.id, role: app.me.position }],
       unread: 0,
@@ -116,7 +162,7 @@ export function CreateMatch({ city, onPublished }) {
 
   return (
     <div className="pb-6">
-      <header className="sticky top-0 z-30 -mx-4 mb-4 border-b border-white/[0.06] bg-[#0B0F19]/90 px-4 pb-3 pt-4 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 -mx-4 mb-4 border-b border-white/[0.06] bg-[#0B0F19]/90 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl">
         <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-400/80">
           Host a game
         </p>
@@ -152,6 +198,55 @@ export function CreateMatch({ city, onPublished }) {
                 <ChevronDown size={13} className="text-white/30" />
               </div>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setMapOpen(true)}
+              className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left transition ${
+                location
+                  ? 'border-emerald-400/30 bg-emerald-500/10'
+                  : 'border-dashed border-emerald-400/35 bg-emerald-500/[0.06]'
+              }`}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <MapPin size={14} className="shrink-0 text-emerald-400" />
+                <span className="min-w-0">
+                  <span className="block truncate text-[12px] font-semibold text-emerald-200">
+                    {location ? 'Pitch pinned on the map' : 'Pin the exact pitch on the map'}
+                  </span>
+                  <span className="block truncate text-[9.5px] text-white/40">
+                    {pinning
+                      ? 'Looking up the neighborhood…'
+                      : location
+                        ? formatCoords(location.lat, location.lng)
+                        : 'Tap the map so players navigate straight to the field'}
+                  </span>
+                </span>
+              </span>
+              <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-emerald-300/80">
+                {location ? 'Change' : 'Open map'}
+              </span>
+            </button>
+
+            {location && (
+              <div className="flex items-center justify-between px-1">
+                <a
+                  href={mapsLink(location.lat, location.lng)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[10px] font-semibold text-emerald-400/80"
+                >
+                  Preview in Maps
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setLocation(null)}
+                  className="text-[10px] font-semibold text-white/35"
+                >
+                  Remove pin
+                </button>
+              </div>
+            )}
           </div>
         </Step>
 
@@ -186,7 +281,7 @@ export function CreateMatch({ city, onPublished }) {
         </Step>
 
         <Step index={3} title="Format & squad size">
-          <div className="flex gap-2">
+          <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5">
             {FORMATS.map((option) => (
               <Pill
                 key={option.value}
@@ -203,7 +298,7 @@ export function CreateMatch({ city, onPublished }) {
             </span>
             <div className="flex items-center gap-3">
               <button
-                onClick={() => setMaxPlayers((n) => Math.max(4, n - 1))}
+                onClick={() => applySquadSize(maxPlayers - 2)}
                 className="grid h-7 w-7 place-items-center rounded-lg bg-white/10 text-white"
                 aria-label="Fewer players"
               >
@@ -213,7 +308,7 @@ export function CreateMatch({ city, onPublished }) {
                 {maxPlayers}
               </span>
               <button
-                onClick={() => setMaxPlayers((n) => Math.min(30, n + 1))}
+                onClick={() => applySquadSize(maxPlayers + 2)}
                 className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-500/20 text-emerald-300"
                 aria-label="More players"
               >
@@ -226,11 +321,37 @@ export function CreateMatch({ city, onPublished }) {
         <Step index={4} title="Price & level">
           <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
             <span className="flex items-center gap-2 text-[12px] text-white/70">
-              <Wallet size={14} className="text-emerald-400/80" /> Per player
+              <Wallet size={14} className="text-emerald-400/80" /> Field price
+              <span className="text-[9.5px] text-white/35">whole pitch</span>
             </span>
             <div className="flex items-center gap-3">
               <button
-                onClick={() => setPrice((n) => Math.max(0, n - 5))}
+                onClick={() => changeFieldPrice(-50)}
+                className="grid h-7 w-7 place-items-center rounded-lg bg-white/10 text-white"
+                aria-label="Cheaper field"
+              >
+                <Minus size={13} />
+              </button>
+              <span className="w-16 text-center font-display text-sm font-bold text-white">
+                {money(fieldPrice)}
+              </span>
+              <button
+                onClick={() => changeFieldPrice(50)}
+                className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-500/20 text-emerald-300"
+                aria-label="Pricier field"
+              >
+                <Plus size={13} />
+              </button>
+            </div>
+          </div>
+          <div className="mt-2 flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
+            <span className="flex items-center gap-2 text-[12px] text-white/70">
+              <Wallet size={14} className="text-emerald-400/80" /> Per player
+              <span className="text-[9.5px] text-white/35">split of the field</span>
+            </span>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => changePrice(-5)}
                 className="grid h-7 w-7 place-items-center rounded-lg bg-white/10 text-white"
                 aria-label="Cheaper"
               >
@@ -240,7 +361,7 @@ export function CreateMatch({ city, onPublished }) {
                 {money(price)}
               </span>
               <button
-                onClick={() => setPrice((n) => Math.min(400, n + 5))}
+                onClick={() => changePrice(5)}
                 className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-500/20 text-emerald-300"
                 aria-label="Pricier"
               >
@@ -248,6 +369,11 @@ export function CreateMatch({ city, onPublished }) {
               </button>
             </div>
           </div>
+          <p className="mt-2 px-1 text-[9.5px] leading-relaxed text-white/35">
+            {money(fieldPrice)} ÷ {maxPlayers} players ≈ {money(splitShare(fieldPrice, maxPlayers))}{' '}
+            each. Players pay their share of the pitch, not a separate fee.
+            {perPlayerManual ? ' Per-player price set manually.' : ''}
+          </p>
           <div className="mt-2.5 flex gap-2">
             {SKILLS.map((option) => (
               <Pill key={option} active={skill === option} onClick={() => setSkill(option)}>
@@ -308,12 +434,14 @@ export function CreateMatch({ city, onPublished }) {
           </p>
           <p className="mt-0.5 text-[11px] text-white/45">
             {(neighborhood.trim() || 'Neighborhood') + ', ' + city}
+            {location ? ` · ${formatCoords(location.lat, location.lng)}` : ''}
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5">
             <Badge tone="pitch">{format}</Badge>
             <Badge tone="neutral">{maxPlayers} max</Badge>
             <Badge tone="neutral">{duration} min</Badge>
-            <Badge tone="neutral">{money(price)}</Badge>
+            <Badge tone="neutral">{money(fieldPrice)} field</Badge>
+            <Badge tone="neutral">{money(price)}/player</Badge>
             <Badge tone={visibility === 'public' ? 'pitch' : 'amber'}>
               {visibility === 'public' ? 'Public' : 'Private link'}
             </Badge>
@@ -341,6 +469,13 @@ export function CreateMatch({ city, onPublished }) {
           You will be added as host and first player. Edit or cancel any time from the lobby.
         </p>
       </div>
+
+      <LocationMap
+        open={mapOpen}
+        value={location}
+        onClose={() => setMapOpen(false)}
+        onConfirm={chooseLocation}
+      />
     </div>
   )
 }

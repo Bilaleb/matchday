@@ -8,6 +8,7 @@ import { CreateMatch } from './pages/CreateMatch'
 import { Chats, ChatRoom } from './pages/Chats'
 import { Lobby } from './pages/Lobby'
 import { Profile } from './pages/Profile'
+import { Onboarding } from './pages/Onboarding'
 import { InstallPrompt } from './components/InstallPrompt'
 import { Toast } from './components/ui'
 
@@ -182,6 +183,7 @@ function Gate() {
   if (app.auth.status === 'checking') return <Splash label="Checking your session…" />
   if (app.auth.status === 'signedOut') return <AuthScreen />
   if (!app.me) return <Splash label="Syncing your squad…" />
+  if (app.me.profileComplete === false) return <Onboarding />
   return <Shell />
 }
 

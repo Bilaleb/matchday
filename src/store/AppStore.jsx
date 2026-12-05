@@ -17,6 +17,7 @@ function emptyState() {
     history: [],
     notifications: [],
     paidMatchIds: [],
+    guestSpotUsed: false,
     installDismissed: false,
   }
 }
@@ -80,6 +81,38 @@ function reducer(state, action) {
       return state.paidMatchIds.includes(action.matchId)
         ? state
         : { ...state, paidMatchIds: [...state.paidMatchIds, action.matchId] }
+    }
+    case 'ADD_GUEST': {
+      if (state.guestSpotUsed) return state
+      return {
+        ...state,
+        guestSpotUsed: true,
+        matches: state.matches.map((match) => {
+          if (match.id !== action.matchId) return match
+          if (match.squad.length >= match.maxPlayers) return match
+          const me = state.players.find((p) => p.id === action.meId)
+          return {
+            ...match,
+            squad: [
+              ...match.squad,
+              {
+                playerId: uid('guest'),
+                role: action.role,
+                paid: true,
+                guestName: action.name,
+                addedBy: action.meId,
+              },
+            ],
+            messages: addMessage(match.messages, {
+              id: uid('msg'),
+              authorId: null,
+              system: true,
+              text: `${me?.name || 'A player'} added ${action.name} as a guest — free spot, no account needed`,
+              t: nowTime(),
+            }),
+          }
+        }),
+      }
     }
     case 'CREATE_MATCH': {
       return { ...state, matches: [action.match, ...state.matches] }
@@ -454,10 +487,28 @@ export function AppProvider({ children }) {
   const value = useMemo(() => {
     const playerById = (id) => state.players.find((p) => p.id === id)
     const me = state.me || null
+    // Guest spots have no account: build a stand-in player so the lineup and
+    // squad list can still render a name and position.
     const squadsFor = (match) =>
       match.squad
-        .map((entry) => ({ ...entry, player: playerById(entry.playerId) }))
-        .filter((entry) => entry.player)
+        .map((entry) => {
+          const player = playerById(entry.playerId)
+          if (player) return { ...entry, player }
+          if (!entry.guestName) return null
+          return {
+            ...entry,
+            guest: true,
+            player: {
+              id: entry.playerId,
+              name: entry.guestName,
+              position: entry.role,
+              foot: 'Guest',
+              reliability: 100,
+              guest: true,
+            },
+          }
+        })
+        .filter(Boolean)
 
     return {
       ...state,
@@ -484,6 +535,13 @@ export function AppProvider({ children }) {
         send(`/matches/${encodeURIComponent(matchId)}/lock`, {}, {
           type: 'LOCK_SPOT',
           matchId,
+        }),
+      addGuestSpot: (matchId, name, role) =>
+        send(`/matches/${encodeURIComponent(matchId)}/guest`, { name, role }, {
+          type: 'ADD_GUEST',
+          matchId,
+          name,
+          role,
         }),
       createMatch: (match) => send('/matches', match, { type: 'CREATE_MATCH', match }),
       sendLobbyMessage: (matchId, text, quick) =>

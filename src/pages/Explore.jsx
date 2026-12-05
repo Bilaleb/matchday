@@ -21,7 +21,7 @@ import { Badge, EmptyState, Modal, Pill, Segmented } from '../components/ui'
 import { cities } from '../data/appData'
 import { dayLabel, isTomorrow, isWeekend, timeLabel } from '../lib/utils'
 
-const FORMATS = ['All', '5v5', '7v7', '11v11']
+const FORMATS = ['All', '5v5', '6v6', '7v7', '8v8', '9v9', '10v10', '11v11']
 const DAYS = ['All', 'Today', 'Tomorrow', 'Weekend']
 const SKILLS = ['All', 'Casual', 'Balanced', 'Competitive']
 
@@ -97,7 +97,7 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
 
   return (
     <div className="pb-6">
-      <header className="sticky top-0 z-30 -mx-4 mb-4 border-b border-white/[0.06] bg-[#0B0F19]/85 px-4 pb-3 pt-4 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 -mx-4 mb-4 border-b border-white/[0.06] bg-[#0B0F19]/85 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl">
         <div className="flex items-center justify-between">
           <Wordmark />
           <div className="flex items-center gap-2">

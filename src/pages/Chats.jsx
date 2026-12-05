@@ -18,7 +18,7 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
 
   return (
     <div className="pb-6">
-      <header className="sticky top-0 z-30 -mx-4 mb-4 border-b border-white/[0.06] bg-[#0B0F19]/90 px-4 pb-3 pt-4 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 -mx-4 mb-4 border-b border-white/[0.06] bg-[#0B0F19]/90 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl">
         <div className="flex items-center justify-between">
           <h1 className="font-display text-[22px] font-bold tracking-tight text-white">Chats</h1>
           {totalUnread > 0 && (
@@ -224,13 +224,13 @@ export function ChatRoom({ kind, id, onBack }) {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="-mx-4 flex items-center gap-3 border-b border-white/[0.06] bg-[#0B0F19]/95 px-4 py-3 backdrop-blur-xl">
+      <header className="-mx-4 flex items-center gap-3 border-b border-white/[0.06] bg-[#0B0F19]/95 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-xl">
         <button
           onClick={onBack}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white transition active:bg-white/15"
           aria-label="Back"
         >
-          <ArrowLeft size={16} />
+          <ArrowLeft size={17} />
         </button>
         {isChannel ? (
           <>

@@ -60,12 +60,15 @@ const SCHEMA = [
     format TEXT,
     max_players INTEGER,
     price INTEGER,
+    field_price INTEGER,
     skill TEXT,
     visibility TEXT,
     host_id TEXT,
     surface TEXT,
     coords_x REAL,
     coords_y REAL,
+    lat REAL,
+    lng REAL,
     urgent TEXT,
     poll_dark INTEGER DEFAULT 0,
     poll_white INTEGER DEFAULT 0,
@@ -77,6 +80,8 @@ const SCHEMA = [
     role TEXT,
     paid INTEGER DEFAULT 0,
     joined_at TEXT,
+    guest_name TEXT,
+    added_by TEXT,
     PRIMARY KEY (match_id, player_id)
   )`,
   `CREATE TABLE IF NOT EXISTS poll_votes (
@@ -181,6 +186,25 @@ for (const [column, type] of [
 ]) {
   if (!playerColumns.has(column)) await query(`ALTER TABLE players ADD COLUMN ${column} ${type}`)
 }
+// Matches created before the map picker only have stylised map coordinates.
+const matchColumns = new Set((await all('PRAGMA table_info(matches)')).map((c) => c.name))
+for (const [column, type] of [
+  ['lat', 'REAL'],
+  ['lng', 'REAL'],
+  // Hosts book the pitch as a whole and split it per player.
+  ['field_price', 'INTEGER'],
+]) {
+  if (!matchColumns.has(column)) await query(`ALTER TABLE matches ADD COLUMN ${column} ${type}`)
+}
+// Free guest spots (a friend without an account) and who added them.
+const squadColumns = new Set((await all('PRAGMA table_info(squad)')).map((c) => c.name))
+for (const [column, type] of [
+  ['guest_name', 'TEXT'],
+  ['added_by', 'TEXT'],
+]) {
+  if (!squadColumns.has(column)) await query(`ALTER TABLE squad ADD COLUMN ${column} ${type}`)
+}
+
 await query('CREATE UNIQUE INDEX IF NOT EXISTS players_username ON players(username) WHERE username IS NOT NULL;')
 await query('CREATE INDEX IF NOT EXISTS players_email ON players(email) WHERE email IS NOT NULL;')
 await query('CREATE INDEX IF NOT EXISTS sessions_player ON sessions(player_id);')
@@ -257,6 +281,9 @@ function mapPlayer(row) {
     since: row.since,
     bio: row.bio,
     hasPassword: Boolean(row.password_hash),
+    // Accounts created through Google pick a username, position and
+    // neighbourhood on the first screen after signing in.
+    profileComplete: Boolean(row.username),
   }
 }
 
@@ -291,16 +318,21 @@ export async function bootstrap(playerId) {
     format: row.format,
     maxPlayers: row.max_players,
     price: row.price,
+    fieldPrice: row.field_price ?? null,
     skill: row.skill,
     visibility: row.visibility,
     hostId: row.host_id,
     surface: row.surface,
     coords: { x: row.coords_x, y: row.coords_y },
+    lat: row.lat ?? null,
+    lng: row.lng ?? null,
     urgent: parseJson(row.urgent, []),
     squad: (squadByMatch.get(row.id) || []).map((entry) => ({
       playerId: entry.player_id,
       role: entry.role,
       paid: Boolean(entry.paid),
+      guestName: entry.guest_name || null,
+      addedBy: entry.added_by || null,
     })),
     unread: unread.lobby[row.id] || 0,
     poll: {
@@ -387,6 +419,11 @@ export async function bootstrap(playerId) {
     .filter((match) => match.squad.some((entry) => entry.playerId === playerId && entry.paid))
     .map((match) => match.id)
 
+  // Every account gets one free guest spot for a friend who is not on Matchday.
+  const guestSpotUsed = Boolean(
+    await get('SELECT 1 AS ok FROM squad WHERE added_by = ? AND guest_name IS NOT NULL', playerId),
+  )
+
   return {
     me: mapPlayer(meRow),
     players,
@@ -396,6 +433,7 @@ export async function bootstrap(playerId) {
     history,
     notifications,
     paidMatchIds,
+    guestSpotUsed,
     serverTime: nowIso(),
   }
 }
@@ -412,6 +450,19 @@ async function addLobbyMessage(matchId, authorId, text, { system = false, quick 
     for (const entry of squad) {
       if (entry.player_id !== authorId) await ensureUnread(entry.player_id, 'lobby', matchId)
     }
+  }
+}
+
+// Pins chosen on the map are projected onto the stylised city map so they still
+// land in roughly the right place for people browsing the Explore map.
+const MAP_BOUNDS = { north: 33.7, south: 33.46, west: -7.78, east: -7.44 }
+function projectToMap(lat, lng) {
+  const clamp = (value) => Math.min(96, Math.max(4, value))
+  const x = ((lng - MAP_BOUNDS.west) / (MAP_BOUNDS.east - MAP_BOUNDS.west)) * 100
+  const y = ((MAP_BOUNDS.north - lat) / (MAP_BOUNDS.north - MAP_BOUNDS.south)) * 100
+  return {
+    x: clamp(Number.isFinite(x) ? x : 50),
+    y: clamp(Number.isFinite(y) ? y : 50),
   }
 }
 
@@ -438,10 +489,24 @@ export async function createMatch(playerId, input) {
   }
   if (Number.isNaN(kickoff.getTime())) throw new HttpError(400, 'Kickoff time is invalid')
 
+  const lat = Number(input.lat)
+  const lng = Number(input.lng)
+  const hasPoint =
+    Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+  const coords = hasPoint
+    ? projectToMap(lat, lng)
+    : { x: Number(input.coords?.x) || 50, y: Number(input.coords?.y) || 50 }
+
   const maxPlayers = Math.min(60, Math.max(2, Number(input.maxPlayers) || 10))
   const price = Math.min(1000, Math.max(0, Number(input.price) || 0))
+  const requestedFieldPrice = Number(input.fieldPrice)
+  const fieldPrice =
+    Number.isFinite(requestedFieldPrice) && requestedFieldPrice > 0
+      ? Math.min(100000, Math.round(requestedFieldPrice))
+      : null
   const duration = [60, 90].includes(Number(input.duration)) ? Number(input.duration) : 90
-  const formats = ['5v5', '7v7', '11v11']
+  // Any balanced format from 5v5 to 11v11 is valid.
+  const validFormat = (value) => /^(5|6|7|8|9|10|11)v\1$/.test(String(value || ''))
   const skills = ['Casual', 'Balanced', 'Competitive']
   const id =
     typeof input.id === 'string' && /^[\w-]{3,64}$/.test(input.id) ? input.id : uid('m')
@@ -451,33 +516,37 @@ export async function createMatch(playerId, input) {
 
   await run(
     `INSERT INTO matches
-      (id, city, venue, neighborhood, kickoff, duration, format, max_players, price, skill,
-       visibility, host_id, surface, coords_x, coords_y, urgent, poll_dark, poll_white, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, city, venue, neighborhood, kickoff, duration, format, max_players, price, field_price,
+       skill, visibility, host_id, surface, coords_x, coords_y, lat, lng, urgent, poll_dark,
+       poll_white, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     String(input.city || 'Casablanca'),
     venue,
     neighborhood,
     kickoff.toISOString(),
     duration,
-    formats.includes(input.format) ? input.format : '7v7',
+    validFormat(input.format) ? input.format : '7v7',
     maxPlayers,
     price,
+    fieldPrice,
     skills.includes(input.skill) ? input.skill : 'Balanced',
     input.visibility === 'private' ? 'private' : 'public',
     playerId,
     input.surface || 'Artificial turf',
-    Number(input.coords?.x) || 50,
-    Number(input.coords?.y) || 50,
+    coords.x,
+    coords.y,
+    hasPoint ? lat : null,
+    hasPoint ? lng : null,
     JSON.stringify(Array.isArray(input.urgent) ? input.urgent : []),
     1,
     0,
     nowIso(),)
 
-  await run('INSERT INTO squad (match_id, player_id, role, paid, joined_at) VALUES (?, ?, ?, 0, ?)', id,
-    playerId,
-    me.position,
-    nowIso(),)
+  await run(
+    'INSERT INTO squad (match_id, player_id, role, paid, joined_at, added_by) VALUES (?, ?, ?, 0, ?, ?)',
+    id, playerId, me.position, nowIso(), playerId,
+  )
   await run('INSERT OR REPLACE INTO poll_votes (match_id, player_id, side) VALUES (?, ?, ?)', id,
     playerId,
     'dark',)
@@ -496,10 +565,10 @@ export async function joinMatch(playerId, matchId, role) {
 
   const me = await get('SELECT * FROM players WHERE id = ?', playerId)
   const chosenRole = ['GK', 'DEF', 'MID', 'FWD'].includes(role) ? role : me.position
-  await run('INSERT INTO squad (match_id, player_id, role, paid, joined_at) VALUES (?, ?, ?, 0, ?)', matchId,
-    playerId,
-    chosenRole,
-    nowIso(),)
+  await run(
+    'INSERT INTO squad (match_id, player_id, role, paid, joined_at, added_by) VALUES (?, ?, ?, 0, ?, ?)',
+    matchId, playerId, chosenRole, nowIso(), playerId,
+  )
   await addLobbyMessage(matchId, null, `${me.name} joined the squad`, { system: true })
   await clearUnread(playerId, 'lobby', matchId)
   return bootstrap(playerId)
@@ -509,6 +578,38 @@ export async function lockSpot(playerId, matchId) {
   await getMatch(matchId)
   await requireMember(matchId, playerId)
   await run('UPDATE squad SET paid = 1 WHERE match_id = ? AND player_id = ?', matchId, playerId)
+  return bootstrap(playerId)
+}
+
+// A member can save a place in the lineup for a friend who does not have an
+// account yet. The first one is free, but only one per player.
+export async function addGuestSpot(playerId, matchId, input = {}) {
+  const match = await getMatch(matchId)
+  await requireMember(matchId, playerId)
+
+  const name = String(input.name || '').trim()
+  if (name.length < 2 || name.length > 40) {
+    throw new HttpError(400, 'Give your guest a name between 2 and 40 characters')
+  }
+
+  const alreadyUsed = await get(
+    'SELECT 1 AS ok FROM squad WHERE added_by = ? AND guest_name IS NOT NULL', playerId,
+  )
+  if (alreadyUsed) throw new HttpError(409, 'You already used your free guest spot')
+
+  const { n } = await get('SELECT COUNT(*) AS n FROM squad WHERE match_id = ?', matchId)
+  if (n >= match.max_players) throw new HttpError(409, 'This match is already full')
+
+  const me = await get('SELECT * FROM players WHERE id = ?', playerId)
+  const role = ['GK', 'DEF', 'MID', 'FWD'].includes(input.role) ? input.role : 'MID'
+  await run(
+    `INSERT INTO squad (match_id, player_id, role, paid, joined_at, guest_name, added_by)
+     VALUES (?, ?, ?, 1, ?, ?, ?)`,
+    matchId, uid('guest'), role, nowIso(), name, playerId,
+  )
+  await addLobbyMessage(matchId, null, `${me.name} added ${name} as a guest — free spot, no account needed`, {
+    system: true,
+  })
   return bootstrap(playerId)
 }
 
