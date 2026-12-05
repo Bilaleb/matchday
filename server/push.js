@@ -1,6 +1,5 @@
-import { createRequire } from 'module'
-const require = createRequire(import.meta.url)
-const webpush = require('web-push')
+import * as webpushModule from 'web-push'
+const webpush = webpushModule.default || webpushModule
 import * as store from './db.js'
 
 let enabled = false
