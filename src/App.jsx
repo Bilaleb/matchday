@@ -54,7 +54,7 @@ function Shell() {
     app.channels.reduce((sum, channel) => sum + (channel.unread || 0), 0) +
     app.dms.reduce((sum, dm) => sum + (dm.unread || 0), 0)
 
-  const openLobby = (id, initialTab = 'lineup') => setOverlay({ type: 'lobby', id, initialTab })
+  const openLobby = (id, initialTab = 'chat') => setOverlay({ type: 'lobby', id, initialTab })
   const openDm = (playerId) => setOverlay({ type: 'dm', id: playerId })
 
   const handleJoin = (id) => {

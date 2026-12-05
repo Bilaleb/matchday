@@ -103,7 +103,7 @@ export function Onboarding() {
               <input
                 value={form.name}
                 onChange={(event) => set({ name: event.target.value })}
-                placeholder="Your name on the pitch"
+                placeholder="e.g. Jawad El Yamiq"
                 maxLength={40}
                 className={inputClass}
                 autoComplete="name"

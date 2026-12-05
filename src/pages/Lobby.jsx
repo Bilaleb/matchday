@@ -202,7 +202,7 @@ function JerseyPoll({ match }) {
   )
 }
 
-export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
+export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
   const app = useApp()
   const match = app.matches.find((m) => m.id === matchId)
   const [tab, setTab] = useState(initialTab)
@@ -268,7 +268,7 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
   const handleJoin = (role) => {
     const nextRole = role || openRoleList[0] || app.me.position
     app.joinMatch(match.id, nextRole)
-    setTab('lineup')
+    setTab('chat')
     app.showToast(`Spot added as ${nextRole}`)
   }
 
@@ -329,7 +329,7 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
     setGuestOpen(false)
     setGuestName('')
     setGuestRole('MID')
-    setTab('lineup')
+    setTab('chat')
     app.showToast(`${name} starts at ${role} — free guest spot`)
   }
 
@@ -413,185 +413,7 @@ export function Lobby({ matchId, initialTab = 'lineup', onBack, onOpenDm }) {
         </span>
       </div>
 
-      <div className="mb-4 flex rounded-xl border border-white/10 bg-white/[0.04] p-1">
-        {[
-          { id: 'lineup', label: 'Lineup', icon: Users },
-          { id: 'chat', label: 'Lobby Chat', icon: Sparkles, badge: match.unread },
-        ].map((item) => (
-          <button
-            key={item.id}
-            onClick={() => setTab(item.id)}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
-              tab === item.id ? 'bg-white/10 text-white' : 'text-white/45'
-            }`}
-          >
-            <item.icon size={13} />
-            {item.label}
-            {item.id === 'chat' && item.badge > 0 && tab !== 'chat' && (
-              <span className="grid h-4 min-w-4 place-items-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-[#1a1002]">
-                {item.badge}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'lineup' ? (
-        <div className="anim-fade-in space-y-4">
-          <MiniPitch entries={entries} maxPlayers={match.maxPlayers} onSlotClick={handleJoin} />
-
-          <div className="glass rounded-2xl p-3.5">
-            <div className="flex items-center justify-between">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-white/50">Squad</p>
-              <p className="text-[11px] font-semibold text-white">
-                {match.squad.length}/{match.maxPlayers} confirmed
-              </p>
-            </div>
-            <div className="mt-2">
-              <ProgressBar value={match.squad.length} max={match.maxPlayers} />
-            </div>
-            {match.urgent?.length > 0 && (
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {match.urgent.map((tag) => (
-                  <Badge key={tag} tone="amber">
-                    {tag}
-                  </Badge>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            {entries.map((entry) => (
-              <div
-                key={entry.playerId}
-                className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] p-2.5"
-              >
-                <Avatar player={entry.player} size="sm" />
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1.5 truncate text-[12.5px] font-semibold text-white">
-                    {entry.playerId === app.me.id ? 'You' : entry.player.name}
-                    {match.hostId === entry.playerId && (
-                      <Crown size={11} className="shrink-0 text-amber-400" />
-                    )}
-                    {entry.guest && <Badge tone="amber">Guest</Badge>}
-                  </p>
-                  <p className="text-[10px] text-white/45">
-                    {entry.role} · {entry.guest ? 'no account needed' : `${entry.player.foot} foot`}
-                  </p>
-                </div>
-                <span className="flex items-center gap-1 rounded-lg border border-emerald-400/20 bg-emerald-500/10 px-1.5 py-1 text-[9.5px] font-bold text-emerald-300">
-                  <Shield size={9} /> {entry.guest ? 'Free' : `${entry.player.reliability}%`}
-                </span>
-              </div>
-            ))}
-
-            {openRoleList.slice(0, 3).map((role, index) => (
-              <button
-                key={`slot-${role}-${index}`}
-                onClick={() => handleJoin(role)}
-                className="flex w-full items-center gap-3 rounded-xl border border-dashed border-white/15 bg-white/[0.015] p-2.5 text-left transition hover:border-emerald-400/40 hover:bg-emerald-500/[0.06]"
-              >
-                <span className="grid h-9 w-9 place-items-center rounded-full border border-dashed border-white/30 text-white/50">
-                  +
-                </span>
-                <span className="flex-1">
-                  <span className="block text-[12.5px] font-semibold text-white/75">
-                    {role} spot
-                  </span>
-                  <span className="block text-[10px] text-white/40">
-                    {money(match.price)} per player
-                  </span>
-                </span>
-                <ChevronRight size={14} className="text-white/35" />
-              </button>
-            ))}
-            {openRoleList.length > 3 && (
-              <p className="pt-1 text-center text-[10px] text-white/35">
-                +{openRoleList.length - 3} more open spots
-              </p>
-            )}
-
-            {joined && openSlots > 0 && (
-              <button
-                onClick={() => {
-                  setGuestRole(rolesLeft[0] || 'MID')
-                  setGuestOpen(true)
-                }}
-                disabled={guestUsed}
-                className={`flex w-full items-center gap-3 rounded-xl border p-2.5 text-left transition ${
-                  guestUsed
-                    ? 'border-white/[0.06] bg-white/[0.02] opacity-60'
-                    : 'border-emerald-400/30 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14]'
-                }`}
-              >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-emerald-400/30 bg-emerald-500/10 text-emerald-300">
-                  <UserPlus size={15} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[12.5px] font-semibold text-emerald-100">
-                    {guestUsed ? 'Free guest spot used' : 'Add a friend without the app'}
-                  </span>
-                  <span className="block text-[10px] text-white/45">
-                    {guestUsed
-                      ? 'Each player gets one free guest spot'
-                      : 'No payment · pick their place — one free guest per player'}
-                  </span>
-                </span>
-                {!guestUsed && <ChevronRight size={14} className="shrink-0 text-emerald-300/60" />}
-              </button>
-            )}
-          </div>
-
-          <div className="glass rounded-2xl p-3.5">
-            <div className="flex items-center gap-2.5">
-              <Avatar player={host} size="sm" />
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-semibold text-white">{host?.name}</p>
-                <p className="text-[10px] text-white/45">Host · {host?.reliability}% reliability</p>
-              </div>
-              <button
-                onClick={() => onOpenDm(host.id)}
-                className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-semibold text-white/75"
-              >
-                Message
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <button
-              onClick={handleShare}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] py-3 text-xs font-semibold text-white/85 transition active:scale-[0.99]"
-            >
-              <Share2 size={15} className="text-emerald-400" /> Share Invite Link
-            </button>
-
-              {!joined ? (
-                <button
-                  onClick={() => handleJoin()}
-                  className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3.5 text-[13px] font-bold text-[#04130d] shadow-[0_10px_24px_-10px_rgba(16,185,129,0.9)]"
-                >
-                  Join this match · {money(match.price)}
-                </button>
-              ) : paid ? (
-                <div className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 py-3.5 text-[12px] font-bold text-emerald-300">
-                  <Lock size={14} /> Spot confirmed & locked
-                </div>
-              ) : (
-                <button
-                  onClick={confirmSpot}
-                  className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3.5 text-[13px] font-bold text-[#04130d] shadow-[0_10px_24px_-10px_rgba(16,185,129,0.9)]"
-                >
-                  Confirm my spot · {money(match.price)} at the pitch
-                </button>
-              )}
-            <p className="px-1 text-center text-[9.5px] leading-relaxed text-white/30">
-              Free cancellation up to 4h before kickoff. Invite code: <span className="text-white/50">{match.id.toUpperCase()}</span>
-            </p>
-          </div>
-        </div>
-      ) : !joined ? (
+      {!joined ? (
         <div className="glass anim-fade-in rounded-2xl px-6 py-10 text-center">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-300">
             <Lock size={20} />

@@ -46,7 +46,7 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
   const cityMatches = useMemo(
     () =>
       app.matches
-        .filter((m) => m.city === city && m.visibility === 'public')
+        .filter((m) => m.city === city && m.visibility === 'public' && new Date(m.kickoff).getTime() + 3600000 > Date.now())
         .sort((a, b) => new Date(a.kickoff) - new Date(b.kickoff)),
     [app.matches, city],
   )
@@ -69,7 +69,9 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
     () =>
       app.matches
         .filter(
-          (m) => m.hostId === app.me.id || m.squad.some((s) => s.playerId === app.me.id),
+          (m) =>
+            (m.hostId === app.me.id || m.squad.some((s) => s.playerId === app.me.id)) &&
+            new Date(m.kickoff).getTime() + 3600000 > Date.now(),
         )
         .sort((a, b) => new Date(a.kickoff) - new Date(b.kickoff)),
     [app.matches, app.me.id],

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Crosshair, Loader2, MapPin } from 'lucide-react'
+import { Crosshair, Loader2, MapPin, Search } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
 import { Modal } from './ui'
 import { DEFAULT_CENTER, formatCoords } from '../lib/geo'
@@ -16,6 +16,8 @@ export function LocationMap({ open, value, onClose, onConfirm }) {
   const [ready, setReady] = useState(false)
   const [locating, setLocating] = useState(false)
   const [error, setError] = useState('')
+  const [query, setQuery] = useState('')
+  const [searching, setSearching] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -85,6 +87,33 @@ export function LocationMap({ open, value, onClose, onConfirm }) {
     markerRef.current = marker
   }, [point, ready])
 
+  const searchPlace = async () => {
+    const term = query.trim()
+    if (!term) return
+    setSearching(true)
+    setError('')
+    try {
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(term)}&limit=1`,
+        { headers: { accept: 'application/json' } },
+      )
+      if (!response.ok) throw new Error('search failed')
+      const results = await response.json()
+      if (!Array.isArray(results) || results.length === 0) {
+        setError('No field found — try a different name or tap the map.')
+        return
+      }
+      const first = results[0]
+      const next = { lat: Number(first.lat), lng: Number(first.lon) }
+      setPoint(next)
+      mapRef.current?.setView([next.lat, next.lng], 16)
+    } catch {
+      setError('Could not search right now. Tap the map instead.')
+    } finally {
+      setSearching(false)
+    }
+  }
+
   const locate = () => {
     if (!navigator.geolocation) {
       setError('This device cannot share its location. Tap the map to drop the pin.')
@@ -127,6 +156,33 @@ export function LocationMap({ open, value, onClose, onConfirm }) {
         </div>
       }
     >
+      <div className="mb-2.5 flex items-center gap-2">
+        <div className="relative flex-1">
+          <Search size={13} className="absolute left-3 top-3 text-emerald-400/70" />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                searchPlace()
+              }
+            }}
+            placeholder="Search for a field or place"
+            className="w-full rounded-xl border border-white/10 bg-white/[0.05] py-2.5 pl-9 pr-3 text-[12.5px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={searchPlace}
+          disabled={searching || !query.trim()}
+          className="flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500/20 px-3 py-2.5 text-[11px] font-bold text-emerald-300 disabled:opacity-40"
+        >
+          {searching ? <Loader2 size={12} className="animate-spin" /> : <Search size={12} />}
+          Search
+        </button>
+      </div>
+
       <div className="relative z-0 h-[290px] w-full overflow-hidden rounded-xl border border-white/10">
         <div ref={holderRef} className="h-full w-full" />
         {!ready && (

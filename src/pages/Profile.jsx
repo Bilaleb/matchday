@@ -483,7 +483,7 @@ export function Profile() {
               onChange={(event) => setForm({ ...form, name: event.target.value })}
               maxLength={40}
               className={fieldClass}
-              placeholder="Your name on the pitch"
+              placeholder="e.g. Jawad El Yamiq"
             />
           </label>
 

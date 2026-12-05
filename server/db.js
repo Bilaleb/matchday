@@ -349,7 +349,21 @@ export async function playerExists(playerId) {
   return Boolean(await get('SELECT 1 AS ok FROM players WHERE id = ?', playerId))
 }
 
+export async function pruneExpiredMatches() {
+  // Matches are removed automatically one hour after their scheduled kickoff.
+  const cutoff = new Date(Date.now() - 60 * 60_000).toISOString()
+  const expired = await all('SELECT id FROM matches WHERE kickoff < ?', cutoff)
+  for (const match of expired) {
+    await run('DELETE FROM squad WHERE match_id = ?', match.id)
+    await run('DELETE FROM poll_votes WHERE match_id = ?', match.id)
+    await run('DELETE FROM lobby_messages WHERE match_id = ?', match.id)
+    await run('DELETE FROM unread WHERE kind = ? AND ref_id = ?', 'lobby', match.id)
+    await run('DELETE FROM matches WHERE id = ?', match.id)
+  }
+}
+
 export async function bootstrap(playerId) {
+  await pruneExpiredMatches()
   const meRow = await get('SELECT * FROM players WHERE id = ?', playerId)
   if (!meRow) return null
 
