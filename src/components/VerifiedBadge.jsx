@@ -1,3 +1,5 @@
+import { tr } from '../lib/i18n'
+
 export function VerifiedBadge({ size = 14, className = '' }) {
   return (
     <span

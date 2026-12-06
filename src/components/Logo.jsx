@@ -1,3 +1,5 @@
+import { tr } from '../lib/i18n'
+
 export function Emblem({ size = 32, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
