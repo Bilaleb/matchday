@@ -14,14 +14,18 @@ export function Avatar({ player, size = 'md', ring = true, className = '' }) {
   const name = player?.name || 'Open slot'
   return (
     <div
-      className={`relative grid shrink-0 place-items-center rounded-full bg-gradient-to-br ${avatarGradient(
+      className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br ${avatarGradient(
         name,
       )} font-bold tracking-wide text-white/95 ${sizes[size]} ${
         ring ? 'ring-2 ring-white/15' : ''
       } ${className}`}
       title={name}
     >
-      {initials(name)}
+      {player?.avatarUrl ? (
+        <img src={player.avatarUrl} alt={name} loading="lazy" className="h-full w-full object-cover" />
+      ) : (
+        initials(name)
+      )}
     </div>
   )
 }

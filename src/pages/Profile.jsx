@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Award,
+  Camera,
   ChevronRight,
   Footprints,
   Heart,
@@ -26,6 +27,7 @@ import {
   TeamAvailability,
 } from '../components/FeaturePanels'
 import { dateLabel } from '../lib/utils'
+import { readAvatarFile } from '../lib/avatar'
 
 const RESULT_TONE = {
   W: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30',
@@ -113,6 +115,8 @@ export function Profile({ onOpenAccount }) {
   const [editPositions, setEditPositions] = useState([])
   const [editSkill, setEditSkill] = useState(3)
   const [savingEdit, setSavingEdit] = useState(false)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const photoInput = useRef(null)
 
   const openEdit = () => {
     setEditPositions(me.preferredPositions?.length ? me.preferredPositions : [me.position])
@@ -140,6 +144,34 @@ export function Profile({ onOpenAccount }) {
       app.showToast(error.message || 'Could not save profile')
     } finally {
       setSavingEdit(false)
+    }
+  }
+
+  const changePhoto = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setPhotoBusy(true)
+    try {
+      const avatar = await readAvatarFile(file)
+      await app.updateProfile({ avatar })
+      app.showToast(tr('Profile photo updated'))
+    } catch (error) {
+      app.showToast(tr(error.message) || tr('Could not update photo'))
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
+
+  const removePhoto = async () => {
+    setPhotoBusy(true)
+    try {
+      await app.updateProfile({ avatar: null })
+      app.showToast(tr('Profile photo removed'))
+    } catch {
+      app.showToast(tr('Could not update photo'))
+    } finally {
+      setPhotoBusy(false)
     }
   }
 
@@ -184,7 +216,25 @@ export function Profile({ onOpenAccount }) {
 
         <div className="relative mt-3 flex items-center gap-3.5">
           <div className="relative">
-            <Avatar player={me} size="xl" className="ring-4 ring-emerald-400/20" />
+            <button
+              type="button"
+              onClick={() => photoInput.current?.click()}
+              disabled={photoBusy}
+              className="relative block rounded-full disabled:opacity-70"
+              aria-label={tr('Change photo')}
+            >
+              <Avatar player={me} size="xl" className="ring-4 ring-emerald-400/20" />
+              <span className="absolute -right-0.5 top-0 grid h-7 w-7 place-items-center rounded-full border border-white/15 bg-[#0B0F19] text-emerald-300 shadow-lg">
+                <Camera size={13} />
+              </span>
+            </button>
+            <input
+              ref={photoInput}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={changePhoto}
+              className="hidden"
+            />
             <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full border border-emerald-300/40 bg-[#04130d] px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-emerald-300">
               {me.position}
             </span>
@@ -369,6 +419,31 @@ export function Profile({ onOpenAccount }) {
 
       <Modal open={editOpen} onClose={() => setEditOpen(false)} title={tr("Edit player details")}>
         <div className="space-y-4">
+          <div className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
+            <Avatar player={me} size="md" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11.5px] font-semibold text-white">{tr('Profile photo')}</p>
+              <p className="text-[9.5px] text-white/40">{tr('A clear square photo works best.')}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => photoInput.current?.click()}
+              disabled={photoBusy}
+              className="rounded-lg bg-emerald-500/20 px-2.5 py-1.5 text-[10px] font-bold text-emerald-300 disabled:opacity-50"
+            >
+              {tr('Change photo')}
+            </button>
+            {me.avatarUrl && (
+              <button
+                type="button"
+                onClick={removePhoto}
+                disabled={photoBusy}
+                className="rounded-lg bg-white/[0.06] px-2.5 py-1.5 text-[10px] font-semibold text-white/60 disabled:opacity-50"
+              >
+                {tr('Remove')}
+              </button>
+            )}
+          </div>
           <div>
             <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-white/40">{tr("Preferred positions")}</p>
             <div className="grid grid-cols-4 gap-1.5">

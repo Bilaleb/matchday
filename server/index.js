@@ -429,6 +429,23 @@ const routes = [
     },
   ],
   [
+    'GET',
+    /^\/api\/players\/([\w-]+)\/avatar$/,
+    async (req, res, match) => {
+      const dataUrl = await store.getPlayerAvatar(match[1])
+      const parsed = dataUrl && /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(dataUrl)
+      if (!parsed) throw new store.HttpError(404, 'No profile photo')
+      const image = Buffer.from(parsed[2], 'base64')
+      res.writeHead(200, {
+        'content-type': parsed[1],
+        'content-length': image.length,
+        'cache-control': 'private, max-age=31536000, immutable',
+        etag: `"${match[1]}-${image.length}"`,
+      })
+      res.end(image)
+    },
+  ],
+  [
     'POST',
     /^\/api\/auth\/delete$/,
     async (req, res, match, { playerId }) => {

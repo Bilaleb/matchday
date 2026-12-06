@@ -37,6 +37,25 @@ try {
   const hostId = host.json?.me?.id
   const aId = a.json?.me?.id
 
+  // Profile photo: upload a tiny PNG, fetch it back as an image, then clear it.
+  const avatarData =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+  const photo = await call('PATCH', '/api/profile', { cookie: a.cookie, body: { avatar: avatarData } })
+  const avatarUrl = photo.json?.state?.me?.avatarUrl
+  check('profile photo saves (200)', photo.status === 200 && Boolean(avatarUrl), `${photo.status} ${avatarUrl}`)
+  const image = avatarUrl ? await fetch(origin + avatarUrl, { headers: { cookie: a.cookie } }) : null
+  check(
+    'profile photo is served as an image',
+    image?.status === 200 && image.headers.get('content-type') === 'image/png',
+    `${image?.status} ${image?.headers.get('content-type')}`,
+  )
+  const cleared = await call('PATCH', '/api/profile', { cookie: a.cookie, body: { avatar: null } })
+  check(
+    'profile photo can be removed',
+    cleared.status === 200 && !cleared.json?.state?.me?.avatarUrl,
+    `${cleared.status} ${cleared.json?.state?.me?.avatarUrl}`,
+  )
+
   const extras = await call('GET', '/api/extras', { cookie: host.cookie })
   const referralCode = extras.json?.extras?.referral?.code
   check('extras returns a referral code', Boolean(referralCode), JSON.stringify(extras.json?.extras?.referral))

@@ -569,8 +569,24 @@ export async function updateProfile(playerId, input = {}) {
       ? Math.max(1, Math.min(5, Number(input.skillRating) || row.skill_rating))
       : row.skill_rating
 
+  // Profile photos arrive as a small, client-cropped data URL. Keeping them in
+  // the row means no extra bucket, and the API serves them as cached images.
+  let avatar = row.avatar
+  if (input.avatar !== undefined) {
+    if (input.avatar === null || input.avatar === '') {
+      avatar = null
+    } else {
+      const value = String(input.avatar)
+      if (value.length > 60_000) throw new HttpError(400, 'That photo is too large')
+      if (!/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+        throw new HttpError(400, 'Use a JPG, PNG or WebP photo')
+      }
+      avatar = value
+    }
+  }
+
   await run(
-    'UPDATE players SET name = ?, position = ?, foot = ?, neighborhood = ?, bio = ?, username = ?, preferred_positions = ?, skill_rating = ? WHERE id = ?',
-    name, position, foot, neighborhood, bio, username, preferredPositions, skillRating, playerId,
+    'UPDATE players SET name = ?, position = ?, foot = ?, neighborhood = ?, bio = ?, username = ?, preferred_positions = ?, skill_rating = ?, avatar = ? WHERE id = ?',
+    name, position, foot, neighborhood, bio, username, preferredPositions, skillRating, avatar, playerId,
   )
 }

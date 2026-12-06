@@ -1,4 +1,5 @@
 import { createClient } from '@libsql/client'
+import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -332,6 +333,7 @@ for (const [column, type] of [
   ['email', 'TEXT'],
   ['google_id', 'TEXT'],
   ['verified', 'INTEGER'],
+  ['avatar', 'TEXT'],
 ]) {
   if (!playerColumns.has(column)) await query(`ALTER TABLE players ADD COLUMN ${column} ${type}`)
 }
@@ -439,6 +441,11 @@ async function unreadFor(playerId) {
   return map
 }
 
+// Avatar URLs are versioned by content so the browser can cache them forever.
+function avatarVersion(dataUrl) {
+  return createHash('sha1').update(dataUrl).digest('hex').slice(0, 10)
+}
+
 function isOnline(lastSeenAt) {
   if (!lastSeenAt) return false
   const last = new Date(lastSeenAt).getTime()
@@ -466,6 +473,7 @@ function mapPlayer(row) {
     verified: Boolean(row.verified),
     online: isOnline(row.last_seen_at),
     lastSeenAt: row.last_seen_at || null,
+    avatarUrl: row.avatar ? `/api/players/${row.id}/avatar?v=${avatarVersion(row.avatar)}` : null,
     hasPassword: Boolean(row.password_hash),
     // Accounts created through Google pick a username, position and
     // neighbourhood on the first screen after signing in.
@@ -475,6 +483,11 @@ function mapPlayer(row) {
 
 export async function playerExists(playerId) {
   return Boolean(await get('SELECT 1 AS ok FROM players WHERE id = ?', playerId))
+}
+
+export async function getPlayerAvatar(playerId) {
+  const row = await get('SELECT avatar FROM players WHERE id = ?', playerId)
+  return row?.avatar || null
 }
 
 export async function touchLastSeen(playerId) {
@@ -664,6 +677,7 @@ export async function bootstrap(playerId) {
       quick: Boolean(message.quick),
       text: message.text,
       t: message.t,
+      createdAt: message.created_at || null,
     })),
   }))
 
@@ -683,6 +697,7 @@ export async function bootstrap(playerId) {
       authorId: message.author_id,
       text: message.text,
       t: message.t,
+      createdAt: message.created_at || null,
     })),
   }))
 
@@ -697,6 +712,7 @@ export async function bootstrap(playerId) {
         authorId: message.author_id,
         text: message.text,
         t: message.t,
+        createdAt: message.created_at || null,
       })),
     }))
 

@@ -110,7 +110,12 @@ function Shell() {
             </div>
           ) : (
             <div key={`${overlay.type}-${overlay.id}`} className="relative z-10 flex-1 overflow-hidden px-4">
-              <ChatRoom kind={overlay.type} id={overlay.id} onBack={() => setOverlay(null)} />
+              <ChatRoom
+                kind={overlay.type}
+                id={overlay.id}
+                onBack={() => setOverlay(null)}
+                onOpenDm={openDm}
+              />
             </div>
           )
         ) : (
