@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
 import { api } from '../lib/api'
-import { useLanguage } from '../lib/i18n'
+import { tr, useLanguage } from '../lib/i18n'
 import { Avatar, Badge, Modal, Pill, SectionTitle } from '../components/ui'
 import { VerifiedBadge } from '../components/VerifiedBadge'
 import { Emblem } from '../components/Logo'
@@ -44,23 +44,19 @@ function MvpVote({ entry }) {
     <div className="mt-2.5 rounded-xl border border-white/[0.07] bg-black/20 p-2.5">
       <div className="flex items-center justify-between">
         <p className="flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-amber-300/90">
-          <Medal size={11} /> Vote MVP
-        </p>
+          <Medal size={11} />{' '}{tr("Vote MVP")}{' '}</p>
         {voted ? (
           <span className="flex items-center gap-1 text-[9.5px] font-semibold text-emerald-300">
-            <BadgeCheck size={11} /> Vote locked
-          </span>
+            <BadgeCheck size={11} />{' '}{tr("Vote locked")}{' '}</span>
         ) : (
-          <span className="text-[9px] text-white/35">Open for 24h</span>
+          <span className="text-[9px] text-white/35">{tr("Open for 24h")}</span>
         )}
       </div>
 
       {voted ? (
         <div className="mt-2 flex items-center gap-2">
           <Avatar player={votedPlayer} size="xs" />
-          <p className="text-[11px] text-white/70">
-            You voted <span className="font-semibold text-white">{votedPlayer?.name}</span> as MVP
-          </p>
+          <p className="text-[11px] text-white/70">{' '}{tr("You voted")}{' '}<span className="font-semibold text-white">{votedPlayer?.name}</span>{' '}{tr("as MVP")}{' '}</p>
         </div>
       ) : (
         <>
@@ -97,9 +93,7 @@ function MvpVote({ entry }) {
               app.showToast(`MVP vote sent for ${app.playerById(selected)?.name.split(' ')[0]}`)
             }}
             className="mt-2 w-full rounded-lg bg-emerald-500/20 py-1.5 text-[10px] font-bold text-emerald-300 disabled:opacity-35"
-          >
-            Confirm MVP vote
-          </button>
+          >{' '}{tr("Confirm MVP vote")}{' '}</button>
         </>
       )}
     </div>
@@ -280,11 +274,11 @@ export function Account({ onBack }) {
           <button
             onClick={onBack}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white transition active:bg-white/15"
-            aria-label="Back"
+            aria-label={tr("Back")}
           >
             <ArrowLeft size={17} />
           </button>
-          <h1 className="font-display text-[22px] font-bold tracking-tight text-white">Account</h1>
+          <h1 className="font-display text-[22px] font-bold tracking-tight text-white">{tr("Account")}</h1>
         </div>
       </header>
 
@@ -296,18 +290,12 @@ export function Account({ onBack }) {
 
         <div className="relative flex items-start justify-between">
           <div>
-            <p className="text-[8px] font-bold uppercase tracking-[0.32em] text-emerald-200/70">
-              Matchday Player
-            </p>
-            <p className="mt-0.5 text-[8px] font-semibold uppercase tracking-[0.18em] text-white/30">
-              Season 26 · Casablanca
-            </p>
+            <p className="text-[8px] font-bold uppercase tracking-[0.32em] text-emerald-200/70">{' '}{tr("Matchday Player")}{' '}</p>
+            <p className="mt-0.5 text-[8px] font-semibold uppercase tracking-[0.18em] text-white/30">{' '}{tr("Season 26 · Casablanca")}{' '}</p>
           </div>
           <div className="text-right">
             <p className="font-display text-[30px] font-black leading-none text-emerald-300">{reliability}</p>
-            <p className="-mt-1 text-[7.5px] font-bold uppercase tracking-[0.18em] text-emerald-100/50">
-              Reliability
-            </p>
+            <p className="-mt-1 text-[7.5px] font-bold uppercase tracking-[0.18em] text-emerald-100/50">{' '}{tr("Reliability")}{' '}</p>
           </div>
         </div>
 
@@ -328,11 +316,9 @@ export function Account({ onBack }) {
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               <Badge tone="pitch">
-                <Footprints size={9} /> {me.foot} foot
-              </Badge>
+                <Footprints size={9} /> {me.foot}{' '}{tr("foot")}{' '}</Badge>
               <Badge tone="amber">
-                <Trophy size={9} /> {mvpTotal} MVP
-              </Badge>
+                <Trophy size={9} /> {mvpTotal}{' '}{tr("MVP")}{' '}</Badge>
             </div>
           </div>
         </div>
@@ -360,15 +346,14 @@ export function Account({ onBack }) {
               style={{ width: `${reliability}%` }}
             />
           </div>
-          <p className="mt-1.5 text-[8.5px] text-white/35">
-            Shows up · {me.bio}
+          <p className="mt-1.5 text-[8.5px] text-white/35">{' '}{tr("Shows up ·")}{' '}{me.bio}
           </p>
         </div>
       </div>
 
 
       <div className="mt-5">
-        <SectionTitle>Player details</SectionTitle>
+        <SectionTitle>{tr("Player details")}</SectionTitle>
         <div className="glass divide-y divide-white/[0.06] overflow-hidden rounded-2xl">
           {[
             { icon: MapPin, label: 'Preferred position', value: me.position },
@@ -387,7 +372,7 @@ export function Account({ onBack }) {
       </div>
 
       <div className="mt-5">
-        <SectionTitle>Account</SectionTitle>
+        <SectionTitle>{tr("Account")}</SectionTitle>
         <div className="glass divide-y divide-white/[0.06] overflow-hidden rounded-2xl">
           <button
             onClick={openEditor}
@@ -397,10 +382,8 @@ export function Account({ onBack }) {
               <Pencil size={14} />
             </span>
             <span className="flex-1">
-              <span className="block text-[12px] font-semibold text-white">Edit profile</span>
-              <span className="block text-[10px] text-white/40">
-                Name, position, foot, neighborhood and bio
-              </span>
+              <span className="block text-[12px] font-semibold text-white">{tr("Edit profile")}</span>
+              <span className="block text-[10px] text-white/40">{' '}{tr("Name, position, foot, neighborhood and bio")}{' '}</span>
             </span>
             <ChevronRight size={14} className="text-white/25" />
           </button>
@@ -413,10 +396,10 @@ export function Account({ onBack }) {
             </span>
             <span className="flex-1">
               <span className="block text-[12px] font-semibold text-white">
-                {me.email ? 'Change email' : 'Add email'}
+                {me.email ? tr("Change email") : tr("Add email")}
               </span>
               <span className="block text-[10px] text-white/40">
-                {me.email || 'Needed to reset your password'}
+                {me.email || tr("Needed to reset your password")}
               </span>
             </span>
             <ChevronRight size={14} className="text-white/25" />
@@ -430,12 +413,12 @@ export function Account({ onBack }) {
             </span>
             <span className="flex-1">
               <span className="block text-[12px] font-semibold text-white">
-                {me.hasPassword ? 'Change password' : 'Set password'}
+                {me.hasPassword ? tr("Change password") : tr("Set password")}
               </span>
               <span className="block text-[10px] text-white/40">
                 {me.hasPassword
-                  ? 'Signs out your other devices'
-                  : 'Add one so you can sign in without Google'}
+                  ? tr("Signs out your other devices")
+                  : tr("Add one so you can sign in without Google")}
               </span>
             </span>
             <ChevronRight size={14} className="text-white/25" />
@@ -448,12 +431,8 @@ export function Account({ onBack }) {
               <Smartphone size={14} />
             </span>
             <span className="flex-1">
-              <span className="block text-[12px] font-semibold text-white">
-                Add to home screen
-              </span>
-              <span className="block text-[10px] text-white/40">
-                Step-by-step guide for your browser
-              </span>
+              <span className="block text-[12px] font-semibold text-white">{' '}{tr("Add to home screen")}{' '}</span>
+              <span className="block text-[10px] text-white/40">{' '}{tr("Step-by-step guide for your browser")}{' '}</span>
             </span>
             <ChevronRight size={14} className="text-white/25" />
           </button>
@@ -465,8 +444,8 @@ export function Account({ onBack }) {
               <Bell size={14} />
             </span>
             <span className="flex-1">
-              <span className="block text-[12px] font-semibold text-white">Enable notifications</span>
-              <span className="block text-[10px] text-white/40">Get push alerts for new lobby messages</span>
+              <span className="block text-[12px] font-semibold text-white">{tr("Enable notifications")}</span>
+              <span className="block text-[10px] text-white/40">{tr("Get push alerts for new lobby messages")}</span>
             </span>
             <ChevronRight size={14} className="text-white/25" />
           </button>
@@ -475,8 +454,8 @@ export function Account({ onBack }) {
               <span className="text-[11px] font-bold">Aa</span>
             </span>
             <span className="flex-1">
-              <span className="block text-[12px] font-semibold text-white">{t('language')}</span>
-              <span className="block text-[10px] text-white/40">Choose the app language</span>
+              <span className="block text-[12px] font-semibold text-white">{tr('Language')}</span>
+              <span className="block text-[10px] text-white/40">{tr("Choose the app language")}</span>
             </span>
             <select
               value={language}
@@ -498,10 +477,8 @@ export function Account({ onBack }) {
               <LogOut size={14} />
             </span>
             <span className="flex-1">
-              <span className="block text-[12px] font-semibold text-white">Log out</span>
-              <span className="block text-[10px] text-white/40">
-                End this session on this device
-              </span>
+              <span className="block text-[12px] font-semibold text-white">{tr("Log out")}</span>
+              <span className="block text-[10px] text-white/40">{' '}{tr("End this session on this device")}{' '}</span>
             </span>
             <ChevronRight size={14} className="text-white/25" />
           </button>
@@ -517,39 +494,30 @@ export function Account({ onBack }) {
               <Trash2 size={14} />
             </span>
             <span className="flex-1">
-              <span className="block text-[12px] font-semibold text-white">Delete account</span>
-              <span className="block text-[10px] text-white/40">
-                Permanently remove your account and data
-              </span>
+              <span className="block text-[12px] font-semibold text-white">{tr("Delete account")}</span>
+              <span className="block text-[10px] text-white/40">{' '}{tr("Permanently remove your account and data")}{' '}</span>
             </span>
             <ChevronRight size={14} className="text-white/25" />
           </button>
         </div>
-        <p className="mt-3 px-1 text-center text-[9px] leading-relaxed text-white/25">
-          Signed in as {me.username ? `@${me.username}` : me.name}. Your matches, joins and messages
-          are saved to this Matchday account.
-        </p>
+        <p className="mt-3 px-1 text-center text-[9px] leading-relaxed text-white/25">{' '}{tr("Signed in as")}{' '}{me.username ? `@${me.username}` : me.name}{tr(". Your matches, joins and messages are saved to this Matchday account.")}{' '}</p>
       </div>
 
-      <Modal open={editing} onClose={() => setEditing(false)} title="Edit profile">
+      <Modal open={editing} onClose={() => setEditing(false)} title={tr("Edit profile")}>
         <form onSubmit={saveProfile} className="space-y-3">
           <label className="block">
-            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-              Display name
-            </span>
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Display name")}{' '}</span>
             <input
               value={form.name}
               onChange={(event) => setForm({ ...form, name: event.target.value })}
               maxLength={40}
               className={fieldClass}
-              placeholder="e.g. Jawad El Yamiq"
+              placeholder={tr("e.g. Jawad El Yamiq")}
             />
           </label>
 
           <div>
-            <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-              Preferred position
-            </span>
+            <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Preferred position")}{' '}</span>
             <div className="flex gap-1.5">
               {['GK', 'DEF', 'MID', 'FWD'].map((option) => (
                 <Pill
@@ -564,9 +532,7 @@ export function Account({ onBack }) {
           </div>
 
           <div>
-            <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-              Dominant foot
-            </span>
+            <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Dominant foot")}{' '}</span>
             <div className="flex gap-1.5">
               {['Right', 'Left', 'Both'].map((option) => (
                 <Pill
@@ -581,29 +547,25 @@ export function Account({ onBack }) {
           </div>
 
           <label className="block">
-            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-              Neighborhood
-            </span>
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Neighborhood")}{' '}</span>
             <input
               value={form.neighborhood}
               onChange={(event) => setForm({ ...form, neighborhood: event.target.value })}
               maxLength={60}
               className={fieldClass}
-              placeholder="e.g. Maârif"
+              placeholder={tr("e.g. Maârif")}
             />
           </label>
 
           <label className="block">
-            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-              Bio
-            </span>
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Bio")}{' '}</span>
             <textarea
               value={form.bio}
               onChange={(event) => setForm({ ...form, bio: event.target.value })}
               maxLength={140}
               rows={3}
               className={`${fieldClass} resize-none`}
-              placeholder="Shows up, plays both ways…"
+              placeholder={tr("Shows up, plays both ways…")}
             />
           </label>
 
@@ -618,7 +580,7 @@ export function Account({ onBack }) {
             disabled={saving}
             className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-[12px] font-bold text-[#04130d] disabled:opacity-60"
           >
-            {saving ? 'Saving…' : 'Save profile'}
+            {saving ? tr("Saving…") : tr("Save profile")}
           </button>
         </form>
       </Modal>
@@ -626,50 +588,44 @@ export function Account({ onBack }) {
       <Modal
         open={passwordOpen}
         onClose={() => setPasswordOpen(false)}
-        title={me.hasPassword ? 'Change password' : 'Set password'}
+        title={me.hasPassword ? tr("Change password") : tr("Set password")}
       >
         <form onSubmit={savePassword} className="space-y-3">
           {me.hasPassword && (
             <label className="block">
-              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-                Current password
-              </span>
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Current password")}{' '}</span>
               <input
                 type="password"
                 value={pwForm.currentPassword}
                 onChange={(event) => setPwForm({ ...pwForm, currentPassword: event.target.value })}
                 className={fieldClass}
                 autoComplete="current-password"
-                placeholder="Your current password"
+                placeholder={tr("Your current password")}
               />
             </label>
           )}
 
           <label className="block">
-            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-              New password
-            </span>
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("New password")}{' '}</span>
             <input
               type="password"
               value={pwForm.newPassword}
               onChange={(event) => setPwForm({ ...pwForm, newPassword: event.target.value })}
               className={fieldClass}
               autoComplete="new-password"
-              placeholder="At least 8 characters"
+              placeholder={tr("At least 8 characters")}
             />
           </label>
 
           <label className="block">
-            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-              Confirm new password
-            </span>
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Confirm new password")}{' '}</span>
             <input
               type="password"
               value={pwForm.confirm}
               onChange={(event) => setPwForm({ ...pwForm, confirm: event.target.value })}
               className={fieldClass}
               autoComplete="new-password"
-              placeholder="Repeat the new password"
+              placeholder={tr("Repeat the new password")}
             />
           </label>
 
@@ -684,23 +640,21 @@ export function Account({ onBack }) {
             disabled={pwSaving}
             className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-[12px] font-bold text-[#04130d] disabled:opacity-60"
           >
-            {pwSaving ? 'Saving…' : me.hasPassword ? 'Update password' : 'Set password'}
+            {pwSaving ? tr("Saving…") : me.hasPassword ? 'Update password' : 'Set password'}
           </button>
           <p className="px-1 text-center text-[9px] leading-relaxed text-white/25">
             {me.hasPassword
-              ? 'Changing it signs out every other device; this one stays signed in.'
-              : 'Your Google sign-in keeps working after you set a password.'}
+              ? tr("Changing it signs out every other device; this one stays signed in.")
+              : tr("Your Google sign-in keeps working after you set a password.")}
           </p>
         </form>
       </Modal>
 
-      <Modal open={emailOpen} onClose={() => setEmailOpen(false)} title={me.email ? 'Change email' : 'Add email'}>
+      <Modal open={emailOpen} onClose={() => setEmailOpen(false)} title={me.email ? tr("Change email") : tr("Add email")}>
         {emailForm.step === 'email' ? (
           <form onSubmit={sendEmailCode} className="space-y-3">
             <label className="block">
-              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-                New email address
-              </span>
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("New email address")}{' '}</span>
               <input
                 type="email"
                 value={emailForm.email}
@@ -710,22 +664,20 @@ export function Account({ onBack }) {
                 autoComplete="email"
                 autoCapitalize="none"
                 spellCheck={false}
-                placeholder="you@example.com"
+                placeholder={tr("you@example.com")}
               />
             </label>
 
             {me.hasPassword && (
               <label className="block">
-                <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-                  Current password
-                </span>
+                <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Current password")}{' '}</span>
                 <input
                   type="password"
                   value={emailForm.password}
                   onChange={(event) => setEmailForm({ ...emailForm, password: event.target.value })}
                   className={fieldClass}
                   autoComplete="current-password"
-                  placeholder="Confirm it's you"
+                  placeholder={tr("Confirm it's you")}
                 />
               </label>
             )}
@@ -741,11 +693,9 @@ export function Account({ onBack }) {
               disabled={emailSaving}
               className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-[12px] font-bold text-[#04130d] disabled:opacity-60"
             >
-              {emailSaving ? 'Sending…' : 'Send verification code'}
+              {emailSaving ? tr("Sending…") : tr("Send verification code")}
             </button>
-            <p className="px-1 text-center text-[9px] leading-relaxed text-white/25">
-              We email a code to the new address before it replaces {me.email ? 'your current one' : 'anything'}. Your old address is told when it changes.
-            </p>
+            <p className="px-1 text-center text-[9px] leading-relaxed text-white/25">{' '}{tr("We email a code to the new address before it replaces")}{' '}{me.email ? tr("your current one") : 'anything'}{tr(". Your old address is told when it changes.")}{' '}</p>
           </form>
         ) : (
           <form onSubmit={confirmEmailCode} className="space-y-3">
@@ -756,9 +706,7 @@ export function Account({ onBack }) {
             )}
 
             <label className="block">
-              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-                Verification code
-              </span>
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Verification code")}{' '}</span>
               <input
                 value={emailForm.code}
                 onChange={(event) =>
@@ -786,7 +734,7 @@ export function Account({ onBack }) {
               disabled={emailSaving}
               className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-[12px] font-bold text-[#04130d] disabled:opacity-60"
             >
-              {emailSaving ? 'Confirming…' : 'Confirm email'}
+              {emailSaving ? tr("Confirming…") : tr("Confirm email")}
             </button>
             <button
               type="button"
@@ -796,23 +744,16 @@ export function Account({ onBack }) {
                 setEmailNotice('')
               }}
               className="w-full py-1 text-center text-[10.5px] font-semibold text-white/45"
-            >
-              Use a different email
-            </button>
+            >{' '}{tr("Use a different email")}{' '}</button>
           </form>
         )}
       </Modal>
 
-      <Modal open={deleteOpen} onClose={() => setDeleteOpen(false)} title="Delete account">
+      <Modal open={deleteOpen} onClose={() => setDeleteOpen(false)} title={tr("Delete account")}>
         <div className="space-y-3">
-          <p className="text-[11.5px] leading-relaxed text-white/70">
-            This permanently deletes your account, matches you host, and all associated data.
-            This cannot be undone.
-          </p>
+          <p className="text-[11.5px] leading-relaxed text-white/70">{' '}{tr("This permanently deletes your account, matches you host, and all associated data. This cannot be undone.")}{' '}</p>
           <label className="block">
-            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-              Type DELETE to confirm
-            </span>
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Type DELETE to confirm")}{' '}</span>
             <input
               value={deleteConfirm}
               onChange={(event) => setDeleteConfirm(event.target.value)}
@@ -844,7 +785,7 @@ export function Account({ onBack }) {
             }}
             className="w-full rounded-xl bg-rose-500 py-3 text-[12px] font-bold text-white disabled:opacity-50"
           >
-            {deleteSaving ? 'Deleting…' : 'Delete my account'}
+            {deleteSaving ? tr("Deleting…") : tr("Delete my account")}
           </button>
         </div>
       </Modal>

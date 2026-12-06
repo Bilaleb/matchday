@@ -19,6 +19,7 @@ import { Badge, Modal, Pill } from '../components/ui'
 import { LocationMap } from '../components/LocationMap'
 import { formatCoords, mapsLink, reverseGeocode } from '../lib/geo'
 import { money, uid } from '../lib/utils'
+import { tr } from '../lib/i18n'
 
 // Every balanced format from 5v5 to 11v11 (squad size is twice the format).
 const FORMATS = Array.from({ length: 7 }, (_, index) => {
@@ -279,37 +280,28 @@ export function CreateMatch({ city, onPublished }) {
   return (
     <div className="pb-6">
       <header className="sticky top-0 z-30 -mx-4 mb-4 border-b border-white/[0.06] bg-[#0B0F19]/90 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-400/80">
-          Host a game
-        </p>
-        <h1 className="mt-1 font-display text-[22px] font-bold tracking-tight text-white">
-          Create a match
-        </h1>
-        <p className="mt-1 text-[11px] text-white/45">
-          Two minutes to a full squad. Shared straight to {city}.
+        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-400/80">{' '}{tr("Host a game")}{' '}</p>
+        <h1 className="mt-1 font-display text-[22px] font-bold tracking-tight text-white">{' '}{tr("Create a match")}{' '}</h1>
+        <p className="mt-1 text-[11px] text-white/45">{' '}{tr("Two minutes to a full squad. Shared straight to")}{' '}{city}.
         </p>
         <div className="mt-3 flex gap-2">
           <button
             type="button"
             onClick={saveTemplate}
             className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10.5px] font-semibold text-white/70"
-          >
-            Save as template
-          </button>
+          >{' '}{tr("Save as template")}{' '}</button>
           {hasTemplate && (
             <button
               type="button"
               onClick={applyTemplate}
               className="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-[10.5px] font-semibold text-emerald-300"
-            >
-              Use saved template
-            </button>
+            >{' '}{tr("Use saved template")}{' '}</button>
           )}
         </div>
       </header>
 
       <div className="space-y-3">
-        <Step index={1} title="Pitch / venue">
+        <Step index={1} title={tr("Pitch / venue")}>
           <div className="space-y-2.5">
             {venues.length > 0 && (
               <select
@@ -317,7 +309,7 @@ export function CreateMatch({ city, onPublished }) {
                 onChange={(event) => applyVenue(event.target.value)}
                 className={inputClass}
               >
-                <option value="">Select a saved venue (optional)</option>
+                <option value="">{tr("Select a saved venue (optional)")}</option>
                 {venues.map((v) => (
                   <option key={v.id} value={v.id}>{v.name}{v.neighborhood ? ` — ${v.neighborhood}` : ''}</option>
                 ))}
@@ -327,15 +319,13 @@ export function CreateMatch({ city, onPublished }) {
               type="button"
               onClick={openVenueForm}
               className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-emerald-400/30 bg-emerald-500/[0.06] py-2 text-[10.5px] font-semibold text-emerald-300"
-            >
-              + Add this venue with price, phone & opening hours
-            </button>
+            >{' '}{tr("+ Add this venue with price, phone & opening hours")}{' '}</button>
             <div className="relative">
               <MapPin size={14} className="absolute left-3 top-3 text-emerald-400/70" />
               <input
                 value={venue}
                 onChange={(event) => setVenue(event.target.value)}
-                placeholder="e.g. Maârif Sports Complex, Pitch 2"
+                placeholder={tr("e.g. Maârif Sports Complex, Pitch 2")}
                 className={`${inputClass} pl-9`}
               />
             </div>
@@ -343,7 +333,7 @@ export function CreateMatch({ city, onPublished }) {
               <input
                 value={neighborhood}
                 onChange={(event) => setNeighborhood(event.target.value)}
-                placeholder="Neighborhood"
+                placeholder={tr("Neighborhood")}
                 className={inputClass}
               />
               <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
@@ -365,11 +355,11 @@ export function CreateMatch({ city, onPublished }) {
                 <MapPin size={14} className="shrink-0 text-emerald-400" />
                 <span className="min-w-0">
                   <span className="block truncate text-[12px] font-semibold text-emerald-200">
-                    {location ? 'Pitch pinned on the map' : 'Pin the exact pitch on the map'}
+                    {location ? tr("Pitch pinned on the map") : tr("Pin the exact pitch on the map")}
                   </span>
                   <span className="block truncate text-[9.5px] text-white/40">
                     {pinning
-                      ? 'Looking up the neighborhood…'
+                      ? tr("Looking up the neighborhood…")
                       : location
                         ? formatCoords(location.lat, location.lng)
                         : 'Tap the map so players navigate straight to the field'}
@@ -377,7 +367,7 @@ export function CreateMatch({ city, onPublished }) {
                 </span>
               </span>
               <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-emerald-300/80">
-                {location ? 'Change' : 'Open map'}
+                {location ? tr("Change") : tr("Open map")}
               </span>
             </button>
 
@@ -388,22 +378,18 @@ export function CreateMatch({ city, onPublished }) {
                   target="_blank"
                   rel="noreferrer"
                   className="text-[10px] font-semibold text-emerald-400/80"
-                >
-                  Preview in Maps
-                </a>
+                >{' '}{tr("Preview in Maps")}{' '}</a>
                 <button
                   type="button"
                   onClick={() => setLocation(null)}
                   className="text-[10px] font-semibold text-white/35"
-                >
-                  Remove pin
-                </button>
+                >{' '}{tr("Remove pin")}{' '}</button>
               </div>
             )}
           </div>
         </Step>
 
-        <Step index={2} title="Day, kickoff & duration">
+        <Step index={2} title={tr("Day, kickoff & duration")}>
           <div className="grid grid-cols-2 gap-2">
             <label className="relative block">
               <Calendar size={13} className="absolute left-3 top-3 text-emerald-400/70" />
@@ -427,8 +413,7 @@ export function CreateMatch({ city, onPublished }) {
           <div className="mt-2.5 flex gap-2">
             {DURATIONS.map((option) => (
               <Pill key={option} active={duration === option} onClick={() => setDuration(option)}>
-                {option} min
-              </Pill>
+                {option}{' '}{tr("min")}{' '}</Pill>
             ))}
           </div>
           <label className="mt-2.5 flex items-center gap-2 text-[11px] text-white/60">
@@ -437,12 +422,10 @@ export function CreateMatch({ city, onPublished }) {
               checked={repeatWeekly}
               onChange={(event) => setRepeatWeekly(event.target.checked)}
               className="h-4 w-4 rounded border-white/20 bg-white/[0.05]"
-            />
-            Repeat weekly for 4 weeks
-          </label>
+            />{' '}{tr("Repeat weekly for 4 weeks")}{' '}</label>
         </Step>
 
-        <Step index={3} title="Format & squad size">
+        <Step index={3} title={tr("Format & squad size")}>
           <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5">
             {FORMATS.map((option) => (
               <Pill
@@ -456,13 +439,12 @@ export function CreateMatch({ city, onPublished }) {
           </div>
           <div className="mt-3 flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
             <span className="flex items-center gap-2 text-[12px] text-white/70">
-              <Users size={14} className="text-emerald-400/80" /> Max players
-            </span>
+              <Users size={14} className="text-emerald-400/80" />{' '}{tr("Max players")}{' '}</span>
             <div className="flex items-center gap-3">
               <button
                 onClick={() => applySquadSize(maxPlayers - 2)}
                 className="grid h-7 w-7 place-items-center rounded-lg bg-white/10 text-white"
-                aria-label="Fewer players"
+                aria-label={tr("Fewer players")}
               >
                 <Minus size={13} />
               </button>
@@ -472,7 +454,7 @@ export function CreateMatch({ city, onPublished }) {
               <button
                 onClick={() => applySquadSize(maxPlayers + 2)}
                 className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-500/20 text-emerald-300"
-                aria-label="More players"
+                aria-label={tr("More players")}
               >
                 <Plus size={13} />
               </button>
@@ -480,17 +462,16 @@ export function CreateMatch({ city, onPublished }) {
           </div>
         </Step>
 
-        <Step index={4} title="Price & level">
+        <Step index={4} title={tr("Price & level")}>
           <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
             <span className="flex items-center gap-2 text-[12px] text-white/70">
-              <Wallet size={14} className="text-emerald-400/80" /> Field price
-              <span className="text-[9.5px] text-white/35">whole pitch</span>
+              <Wallet size={14} className="text-emerald-400/80" />{' '}{tr("Field price")}{' '}<span className="text-[9.5px] text-white/35">{tr("whole pitch")}</span>
             </span>
             <div className="flex items-center gap-3">
               <button
                 onClick={() => changeFieldPrice(-50)}
                 className="grid h-7 w-7 place-items-center rounded-lg bg-white/10 text-white"
-                aria-label="Cheaper field"
+                aria-label={tr("Cheaper field")}
               >
                 <Minus size={13} />
               </button>
@@ -500,7 +481,7 @@ export function CreateMatch({ city, onPublished }) {
               <button
                 onClick={() => changeFieldPrice(50)}
                 className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-500/20 text-emerald-300"
-                aria-label="Pricier field"
+                aria-label={tr("Pricier field")}
               >
                 <Plus size={13} />
               </button>
@@ -508,14 +489,13 @@ export function CreateMatch({ city, onPublished }) {
           </div>
           <div className="mt-2 flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
             <span className="flex items-center gap-2 text-[12px] text-white/70">
-              <Wallet size={14} className="text-emerald-400/80" /> Per player
-              <span className="text-[9.5px] text-white/35">split of the field</span>
+              <Wallet size={14} className="text-emerald-400/80" />{' '}{tr("Per player")}{' '}<span className="text-[9.5px] text-white/35">{tr("split of the field")}</span>
             </span>
             <div className="flex items-center gap-3">
               <button
                 onClick={() => changePrice(-5)}
                 className="grid h-7 w-7 place-items-center rounded-lg bg-white/10 text-white"
-                aria-label="Cheaper"
+                aria-label={tr("Cheaper")}
               >
                 <Minus size={13} />
               </button>
@@ -525,16 +505,14 @@ export function CreateMatch({ city, onPublished }) {
               <button
                 onClick={() => changePrice(5)}
                 className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-500/20 text-emerald-300"
-                aria-label="Pricier"
+                aria-label={tr("Pricier")}
               >
                 <Plus size={13} />
               </button>
             </div>
           </div>
           <p className="mt-2 px-1 text-[9.5px] leading-relaxed text-white/35">
-            {money(fieldPrice)} ÷ {maxPlayers} players ≈ {money(splitShare(fieldPrice, maxPlayers))}{' '}
-            each. Players pay their share of the pitch, not a separate fee.
-            {perPlayerManual ? ' Per-player price set manually.' : ''}
+            {money(fieldPrice)} ÷ {maxPlayers}{' '}{tr("players ≈")}{' '}{money(splitShare(fieldPrice, maxPlayers))}{' '}{' '}{tr("each. Players pay their share of the pitch, not a separate fee.")}{' '}{perPlayerManual ? tr("Per-player price set manually.") : ''}
           </p>
           <div className="mt-2.5 flex gap-2">
             {SKILLS.map((option) => (
@@ -545,7 +523,7 @@ export function CreateMatch({ city, onPublished }) {
           </div>
         </Step>
 
-        <Step index={5} title="Visibility">
+        <Step index={5} title={tr("Visibility")}>
           <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => setVisibility('public')}
@@ -559,10 +537,8 @@ export function CreateMatch({ city, onPublished }) {
                 <Globe2 size={16} className={visibility === 'public' ? 'text-emerald-300' : 'text-white/45'} />
                 {visibility === 'public' && <Check size={13} className="text-emerald-400" />}
               </div>
-              <p className="mt-2 text-[12px] font-semibold text-white">Public match</p>
-              <p className="mt-0.5 text-[9.5px] leading-relaxed text-white/40">
-                Listed on Explore for anyone nearby
-              </p>
+              <p className="mt-2 text-[12px] font-semibold text-white">{tr("Public match")}</p>
+              <p className="mt-0.5 text-[9.5px] leading-relaxed text-white/40">{' '}{tr("Listed on Explore for anyone nearby")}{' '}</p>
             </button>
             <button
               onClick={() => setVisibility('private')}
@@ -576,10 +552,8 @@ export function CreateMatch({ city, onPublished }) {
                 <Link2 size={16} className={visibility === 'private' ? 'text-emerald-300' : 'text-white/45'} />
                 {visibility === 'private' && <Check size={13} className="text-emerald-400" />}
               </div>
-              <p className="mt-2 text-[12px] font-semibold text-white">Private lobby</p>
-              <p className="mt-0.5 text-[9.5px] leading-relaxed text-white/40">
-                Hidden — only people with your link
-              </p>
+              <p className="mt-2 text-[12px] font-semibold text-white">{tr("Private lobby")}</p>
+              <p className="mt-0.5 text-[9.5px] leading-relaxed text-white/40">{' '}{tr("Hidden — only people with your link")}{' '}</p>
             </button>
           </div>
         </Step>
@@ -587,12 +561,10 @@ export function CreateMatch({ city, onPublished }) {
         <div className="glass rounded-2xl p-4">
           <div className="flex items-center gap-2">
             <Sparkles size={13} className="text-emerald-400" />
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-white/45">
-              Match summary
-            </p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-white/45">{' '}{tr("Match summary")}{' '}</p>
           </div>
           <p className="mt-2 font-display text-[15px] font-semibold text-white">
-            {venue.trim() || 'Your pitch'}
+            {venue.trim() || tr("Your pitch")}
           </p>
           <p className="mt-0.5 text-[11px] text-white/45">
             {(neighborhood.trim() || 'Neighborhood') + ', ' + city}
@@ -600,19 +572,18 @@ export function CreateMatch({ city, onPublished }) {
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5">
             <Badge tone="pitch">{format}</Badge>
-            <Badge tone="neutral">{maxPlayers} max</Badge>
-            <Badge tone="neutral">{duration} min</Badge>
-            <Badge tone="neutral">{money(fieldPrice)} field</Badge>
-            <Badge tone="neutral">{money(price)}/player</Badge>
-            <Badge tone={visibility === 'public' ? 'pitch' : 'amber'}>
-              {visibility === 'public' ? 'Public' : 'Private link'}
+            <Badge tone="neutral">{maxPlayers}{' '}{tr("max")}</Badge>
+            <Badge tone="neutral">{duration}{' '}{tr("min")}</Badge>
+            <Badge tone="neutral">{money(fieldPrice)}{' '}{tr("field")}</Badge>
+            <Badge tone="neutral">{money(price)}{tr("/player")}</Badge>
+            <Badge tone={visibility === 'public' ? tr("pitch") : 'amber'}>
+              {visibility === 'public' ? tr("Public") : tr("Private link")}
             </Badge>
           </div>
           <p className="mt-3 text-[11px] text-white/55">
             {kickoff.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}
             {' · '}
-            {kickoff.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} kickoff
-          </p>
+            {kickoff.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}{' '}{tr("kickoff")}{' '}</p>
         </div>
 
         {error && (
@@ -624,48 +595,44 @@ export function CreateMatch({ city, onPublished }) {
         <button
           onClick={publish}
           className="sticky bottom-3 w-full rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-4 text-[13px] font-bold text-[#04130d] shadow-[0_14px_30px_-12px_rgba(16,185,129,0.9)] active:scale-[0.99]"
-        >
-          Publish match & open lobby
-        </button>
-        <p className="pb-2 text-center text-[9.5px] text-white/30">
-          You will be added as host and first player. Edit or cancel any time from the lobby.
-        </p>
+        >{' '}{tr("Publish match & open lobby")}{' '}</button>
+        <p className="pb-2 text-center text-[9.5px] text-white/30">{' '}{tr("You will be added as host and first player. Edit or cancel any time from the lobby.")}{' '}</p>
       </div>
 
-      <Modal open={venueFormOpen} onClose={() => setVenueFormOpen(false)} title="Add a venue">
+      <Modal open={venueFormOpen} onClose={() => setVenueFormOpen(false)} title={tr("Add a venue")}>
         <div className="space-y-3">
           <label className="block">
-            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">Venue name</span>
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">{tr("Venue name")}</span>
             <input
               value={venueForm.name}
               onChange={(event) => setVenueForm({ ...venueForm, name: event.target.value })}
-              placeholder="e.g. Maârif Sports Complex, Pitch 2"
+              placeholder={tr("e.g. Maârif Sports Complex, Pitch 2")}
               className={inputClass}
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">Neighborhood</span>
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">{tr("Neighborhood")}</span>
             <input
               value={venueForm.neighborhood}
               onChange={(event) => setVenueForm({ ...venueForm, neighborhood: event.target.value })}
-              placeholder="e.g. Maârif"
+              placeholder={tr("e.g. Maârif")}
               className={inputClass}
             />
           </label>
           <div className="grid grid-cols-2 gap-2">
             <label className="block">
-              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">Price / hour (MAD)</span>
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">{tr("Price / hour (MAD)")}</span>
               <input
                 type="number"
                 min="0"
                 value={venueForm.pricePerHour}
                 onChange={(event) => setVenueForm({ ...venueForm, pricePerHour: event.target.value })}
-                placeholder="e.g. 300"
+                placeholder={tr("e.g. 300")}
                 className={inputClass}
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">Phone</span>
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">{tr("Phone")}</span>
               <input
                 type="tel"
                 value={venueForm.phone}
@@ -677,7 +644,7 @@ export function CreateMatch({ city, onPublished }) {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <label className="block">
-              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">Opens</span>
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">{tr("Opens")}</span>
               <select
                 value={venueForm.openHour}
                 onChange={(event) => setVenueForm({ ...venueForm, openHour: Number(event.target.value) })}
@@ -689,7 +656,7 @@ export function CreateMatch({ city, onPublished }) {
               </select>
             </label>
             <label className="block">
-              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">Closes</span>
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">{tr("Closes")}</span>
               <select
                 value={venueForm.closeHour}
                 onChange={(event) => setVenueForm({ ...venueForm, closeHour: Number(event.target.value) })}
@@ -707,11 +674,9 @@ export function CreateMatch({ city, onPublished }) {
             disabled={venueSaving || !venueForm.name.trim()}
             className="w-full rounded-xl bg-emerald-500 py-2.5 text-[12px] font-bold text-[#04130d] disabled:opacity-40"
           >
-            {venueSaving ? 'Saving…' : 'Save venue'}
+            {venueSaving ? tr("Saving…") : tr("Save venue")}
           </button>
-          <p className="text-[9px] leading-relaxed text-white/35">
-            These details appear on the venue card in Explore, including the hourly price and booking hours.
-          </p>
+          <p className="text-[9px] leading-relaxed text-white/35">{' '}{tr("These details appear on the venue card in Explore, including the hourly price and booking hours.")}{' '}</p>
         </div>
       </Modal>
 

@@ -3,6 +3,7 @@ import { Crosshair, Loader2, MapPin, Search } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
 import { Modal } from './ui'
 import { DEFAULT_CENTER, formatCoords } from '../lib/geo'
+import { tr } from '../lib/i18n'
 
 const PIN_HTML =
   '<span style="display:block;width:18px;height:18px;border-radius:9999px;background:#10b981;border:3px solid #fff;box-shadow:0 0 0 7px rgba(16,185,129,.28)"></span>'
@@ -140,7 +141,7 @@ export function LocationMap({ open, value, onClose, onConfirm }) {
     <Modal
       open={open}
       onClose={onClose}
-      title="Pin the pitch"
+      title={tr("Pin the pitch")}
       footer={
         <div className="space-y-2">
           <button
@@ -148,11 +149,9 @@ export function LocationMap({ open, value, onClose, onConfirm }) {
             disabled={!point}
             className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-[12.5px] font-bold text-[#04130d] disabled:opacity-40"
           >
-            {point ? 'Use this location' : 'Tap the map to drop a pin'}
+            {point ? tr("Use this location") : tr("Tap the map to drop a pin")}
           </button>
-          <p className="text-center text-[9.5px] leading-relaxed text-white/30">
-            Players get a tap-to-navigate pin, so nobody ends up at the wrong pitch.
-          </p>
+          <p className="text-center text-[9.5px] leading-relaxed text-white/30">{' '}{tr("Players get a tap-to-navigate pin, so nobody ends up at the wrong pitch.")}{' '}</p>
         </div>
       }
     >
@@ -168,7 +167,7 @@ export function LocationMap({ open, value, onClose, onConfirm }) {
                 searchPlace()
               }
             }}
-            placeholder="Search for a field or place"
+            placeholder={tr("Search for a field or place")}
             className="w-full rounded-xl border border-white/10 bg-white/[0.05] py-2.5 pl-9 pr-3 text-[12.5px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
           />
         </div>
@@ -178,9 +177,7 @@ export function LocationMap({ open, value, onClose, onConfirm }) {
           disabled={searching || !query.trim()}
           className="flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500/20 px-3 py-2.5 text-[11px] font-bold text-emerald-300 disabled:opacity-40"
         >
-          {searching ? <Loader2 size={12} className="animate-spin" /> : <Search size={12} />}
-          Search
-        </button>
+          {searching ? <Loader2 size={12} className="animate-spin" /> : <Search size={12} />}{' '}{tr("Search")}{' '}</button>
       </div>
 
       <div className="relative z-0 h-[290px] w-full overflow-hidden rounded-xl border border-white/10">
@@ -202,13 +199,11 @@ export function LocationMap({ open, value, onClose, onConfirm }) {
             <Loader2 size={12} className="animate-spin text-emerald-400" />
           ) : (
             <Crosshair size={12} className="text-emerald-400" />
-          )}
-          Use my location
-        </button>
+          )}{' '}{tr("Use my location")}{' '}</button>
         <p className="flex min-w-0 items-center gap-1.5 text-[10px] text-white/45">
           <MapPin size={11} className="shrink-0 text-emerald-400/70" />
           <span className="truncate">
-            {point ? formatCoords(point.lat, point.lng) : 'Tap the map or drag the pin'}
+            {point ? formatCoords(point.lat, point.lng) : tr("Tap the map or drag the pin")}
           </span>
         </p>
       </div>

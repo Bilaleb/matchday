@@ -13,6 +13,7 @@ import {
 import { useApp } from '../store/AppStore'
 import { googleSignInUrl } from '../lib/api'
 import { Wordmark } from '../components/Logo'
+import { tr } from '../lib/i18n'
 
 const POSITIONS = ['GK', 'DEF', 'MID', 'FWD']
 
@@ -325,7 +326,7 @@ export function AuthScreen() {
             className="relative z-10 mt-5 flex w-fit items-center gap-1.5 text-[11px] font-semibold text-white/45"
           >
             <ArrowLeft size={13} />
-            {view === 'verify' ? 'Edit account details' : 'Back to sign in'}
+            {view === 'verify' ? tr("Edit account details") : tr("Back to sign in")}
           </button>
         )}
 
@@ -343,7 +344,7 @@ export function AuthScreen() {
                 <input
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Display name (e.g. Jawad El Yamiq)"
+                  placeholder={tr("Display name (e.g. Jawad El Yamiq)")}
                   maxLength={40}
                   className={inputClass}
                   autoComplete="name"
@@ -357,7 +358,7 @@ export function AuthScreen() {
                 <input
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}
-                  placeholder="Username"
+                  placeholder={tr("Username")}
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
@@ -376,7 +377,7 @@ export function AuthScreen() {
                   type="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  placeholder="Email address"
+                  placeholder={tr("Email address")}
                   maxLength={254}
                   className={inputClass}
                   autoComplete="email"
@@ -393,7 +394,7 @@ export function AuthScreen() {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Password (8+ characters)"
+                  placeholder={tr("Password (8+ characters)")}
                   maxLength={200}
                   className={inputClass}
                   autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
@@ -402,7 +403,7 @@ export function AuthScreen() {
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
                   className="absolute right-2.5 top-2.5 text-white/40"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showPassword ? tr("Hide password") : tr("Show password")}
                 >
                   {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
@@ -420,9 +421,7 @@ export function AuthScreen() {
                     setView('forgot')
                   }}
                   className="text-[10.5px] font-semibold text-emerald-300/80"
-                >
-                  Forgot password?
-                </button>
+                >{' '}{tr("Forgot password?")}{' '}</button>
               </div>
             )}
 
@@ -444,8 +443,7 @@ export function AuthScreen() {
 
             {view === 'forgot-code' && (
               <>
-                <p className="px-1 text-[10.5px] leading-relaxed text-white/40">
-                  Code sent to <span className="font-semibold text-white/70">{email.trim()}</span>
+                <p className="px-1 text-[10.5px] leading-relaxed text-white/40">{' '}{tr("Code sent to")}{' '}<span className="font-semibold text-white/70">{email.trim()}</span>
                 </p>
                 <div className="relative">
                   <ShieldCheck size={14} className="absolute left-3 top-3 text-emerald-400/70" />
@@ -466,7 +464,7 @@ export function AuthScreen() {
                     type={showPassword ? 'text' : 'password'}
                     value={newPassword}
                     onChange={(event) => setNewPassword(event.target.value)}
-                    placeholder="New password (8+ characters)"
+                    placeholder={tr("New password (8+ characters)")}
                     maxLength={200}
                     className={inputClass}
                     autoComplete="new-password"
@@ -475,7 +473,7 @@ export function AuthScreen() {
                     type="button"
                     onClick={() => setShowPassword((value) => !value)}
                     className="absolute right-2.5 top-2.5 text-white/40"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? tr("Hide password") : tr("Show password")}
                   >
                     {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                   </button>
@@ -485,9 +483,7 @@ export function AuthScreen() {
 
             {view === 'auth' && mode === 'signup' && (
               <div>
-                <p className="mb-1.5 px-0.5 text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-                  Preferred position
-                </p>
+                <p className="mb-1.5 px-0.5 text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Preferred position")}{' '}</p>
                 <div className="flex gap-1.5">
                   {POSITIONS.map((option) => (
                     <button
@@ -534,9 +530,7 @@ export function AuthScreen() {
                 onClick={resendCode}
                 disabled={busy}
                 className="w-full py-1 text-center text-[10.5px] font-semibold text-white/45 disabled:opacity-60"
-              >
-                Didn’t get it? Send a new code
-              </button>
+              >{' '}{tr("Didn't get it? Send a new code")}{' '}</button>
             )}
 
             {view === 'forgot-code' && (
@@ -545,9 +539,7 @@ export function AuthScreen() {
                 onClick={() => backToAuth('login')}
                 disabled={busy}
                 className="w-full py-1 text-center text-[10.5px] font-semibold text-white/45 disabled:opacity-60"
-              >
-                Use a different email
-              </button>
+              >{' '}{tr("Use a different email")}{' '}</button>
             )}
           </form>
         ) : (
@@ -556,18 +548,14 @@ export function AuthScreen() {
             onClick={() => backToAuth('login')}
             className="relative z-10 mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-[12.5px] font-bold text-[#04130d] shadow-[0_14px_30px_-12px_rgba(16,185,129,0.9)]"
           >
-            <ArrowRight size={15} />
-            Back to sign in
-          </button>
+            <ArrowRight size={15} />{' '}{tr("Back to sign in")}{' '}</button>
         )}
 
         {view === 'auth' && (
           <>
             <div className="relative z-10 my-4 flex items-center gap-3">
               <span className="h-px flex-1 bg-white/10" />
-              <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/25">
-                or
-              </span>
+              <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/25">{' '}{tr("or")}{' '}</span>
               <span className="h-px flex-1 bg-white/10" />
             </div>
 
@@ -576,8 +564,7 @@ export function AuthScreen() {
                 href={googleSignInUrl}
                 className="relative z-10 flex w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.06] py-3 text-[12px] font-semibold text-white/85"
               >
-                <GoogleMark /> Continue with Google
-              </a>
+                <GoogleMark />{' '}{tr("Continue with Google")}{' '}</a>
             ) : (
               <button
                 type="button"
@@ -588,16 +575,13 @@ export function AuthScreen() {
                 }
                 className="relative z-10 flex w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.03] py-3 text-[12px] font-semibold text-white/40"
               >
-                <GoogleMark /> Continue with Google
-              </button>
+                <GoogleMark />{' '}{tr("Continue with Google")}{' '}</button>
             )}
           </>
         )}
 
         <p className="relative z-10 mt-4 flex items-start gap-1.5 px-1 text-[9.5px] leading-relaxed text-white/30">
-          <ShieldCheck size={11} className="mt-0.5 shrink-0 text-emerald-400/60" />
-          Passwords are hashed on the server. Your session stays on this device for 30 days.
-        </p>
+          <ShieldCheck size={11} className="mt-0.5 shrink-0 text-emerald-400/60" />{' '}{tr("Passwords are hashed on the server. Your session stays on this device for 30 days.")}{' '}</p>
       </div>
     </div>
   )

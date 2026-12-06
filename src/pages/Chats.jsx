@@ -4,6 +4,7 @@ import { useApp } from '../store/AppStore'
 import { Avatar, Badge, EmptyState } from '../components/ui'
 import { VerifiedBadge } from '../components/VerifiedBadge'
 import { dayLabel, kickoffCountdown, nowTime, timeLabel } from '../lib/utils'
+import { tr } from '../lib/i18n'
 
 export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
   const app = useApp()
@@ -23,37 +24,32 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
     <div className="pb-6">
       <header className="sticky top-0 z-30 -mx-4 mb-4 border-b border-white/[0.06] bg-[#0B0F19]/90 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl">
         <div className="flex items-center justify-between">
-          <h1 className="font-display text-[22px] font-bold tracking-tight text-white">Chats</h1>
+          <h1 className="font-display text-[22px] font-bold tracking-tight text-white">{tr("Chats")}</h1>
           {totalUnread > 0 && (
             <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-1 text-[10px] font-bold text-amber-300">
-              {totalUnread} unread
-            </span>
+              {totalUnread}{' '}{tr("unread")}{' '}</span>
           )}
         </div>
-        <p className="mt-1 text-[11px] text-white/45">
-          Squad talk, subs and side-pitch gossip in one place.
-        </p>
+        <p className="mt-1 text-[11px] text-white/45">{' '}{tr("Squad talk, subs and side-pitch gossip in one place.")}{' '}</p>
       </header>
 
       <section className="mb-5">
         <div className="mb-2 flex items-center justify-between px-1">
-          <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">
-            Find players
-          </h2>
-          <span className="text-[10px] text-white/30">search & invite</span>
+          <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">{' '}{tr("Find players")}{' '}</h2>
+          <span className="text-[10px] text-white/30">{tr("search & invite")}</span>
         </div>
         <div className="glass rounded-2xl p-3">
           <div className="flex gap-2">
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search by name or username"
+              placeholder={tr("Search by name or username")}
               className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-[12px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
             />
             <button
               onClick={() => setTerm(query.trim())}
               className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500 text-[#04130d]"
-              aria-label="Search users"
+              aria-label={tr("Search users")}
             >
               <Search size={15} />
             </button>
@@ -61,9 +57,7 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
 
           {(app.invites || []).filter((i) => i.toId === app.me.id && i.status === 'pending').length > 0 && (
             <div className="mt-3 space-y-2">
-              <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-amber-300/90">
-                Pending invites
-              </p>
+              <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-amber-300/90">{' '}{tr("Pending invites")}{' '}</p>
               {(app.invites || [])
                 .filter((i) => i.toId === app.me.id && i.status === 'pending')
                 .map((invite) => {
@@ -79,7 +73,7 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
                           {player?.name}
                           {player?.verified && <VerifiedBadge size={13} className="ml-1" />}
                         </p>
-                        <p className="text-[9.5px] text-white/40">@{player?.username} · {player?.online ? 'Online' : 'Offline'}</p>
+                        <p className="text-[9.5px] text-white/40">@{player?.username} · {player?.online ? tr("Online") : tr("Offline")}</p>
                       </div>
                       <button
                         onClick={() => app.acceptInvite(invite.id)}
@@ -91,7 +85,7 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
                       <button
                         onClick={() => app.declineInvite(invite.id)}
                         className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06] text-white/50"
-                        aria-label="Decline invite"
+                        aria-label={tr("Decline invite")}
                       >
                         <X size={14} />
                       </button>
@@ -127,20 +121,19 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
                           {player.verified && <VerifiedBadge size={13} className="ml-1" />}
                         </p>
                         <p className="text-[9.5px] text-white/40">
-                          @{player.username} · {player.reliability}% reliability
-                        </p>
+                          @{player.username} · {player.reliability}{tr("% reliability")}{' '}</p>
                       </div>
                       {!isFriend && !pendingOut && (
                         <button
                           onClick={() => app.sendInvite(player.id)}
                           className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/20 text-emerald-300"
-                          aria-label="Send invite"
+                          aria-label={tr("Send invite")}
                         >
                           <UserPlus size={14} />
                         </button>
                       )}
                       {pendingOut && (
-                        <span className="text-[9px] font-semibold text-amber-300">Pending</span>
+                        <span className="text-[9px] font-semibold text-amber-300">{tr("Pending")}</span>
                       )}
                       <button
                         onClick={() => {
@@ -148,7 +141,7 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
                           onOpenDm(player.id)
                         }}
                         className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06] text-white/70"
-                        aria-label="Chat"
+                        aria-label={tr("Chat")}
                       >
                         <MessageCircle size={14} />
                       </button>
@@ -161,7 +154,7 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
                   (p.name.toLowerCase().includes(term.toLowerCase()) ||
                     (p.username || '').toLowerCase().includes(term.toLowerCase())),
               ).length === 0 && (
-                <p className="py-2 text-center text-[11px] text-white/40">No players found</p>
+                <p className="py-2 text-center text-[11px] text-white/40">{tr("No players found")}</p>
               )}
             </div>
           )}
@@ -170,16 +163,14 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
 
       <section className="mb-5">
         <div className="mb-2 flex items-center justify-between px-1">
-          <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">
-            Match lobbies
-          </h2>
-          <span className="text-[10px] text-emerald-400/80">{myLobbies.length} active</span>
+          <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">{' '}{tr("Match lobbies")}{' '}</h2>
+          <span className="text-[10px] text-emerald-400/80">{myLobbies.length}{' '}{tr("active")}</span>
         </div>
         <div className="space-y-2">
           {myLobbies.length === 0 && (
             <EmptyState
               icon={<Users size={18} />}
-              title="No lobbies yet"
+              title={tr("No lobbies yet")}
               body="Join a match from Explore and its group chat will show up here."
             />
           )}
@@ -210,7 +201,7 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
                   <p className="mt-0.5 truncate text-[10.5px] text-white/45">
                     {last
                       ? `${last.system ? '' : `${author?.name.split(' ')[0] || 'You'}: `}${last.text}`
-                      : 'Lobby chat opened — say hello'}
+                      : tr("Lobby chat opened — say hello")}
                   </p>
                   <p className="mt-1 flex items-center gap-1.5 text-[9px] font-medium text-emerald-300/80">
                     <Radio size={8} /> {kickoffCountdown(match.kickoff)}
@@ -229,10 +220,8 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
 
       <section className="mb-5">
         <div className="mb-2 flex items-center justify-between px-1">
-          <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">
-            Locker room channels
-          </h2>
-          <span className="text-[10px] text-white/30">{app.channels.length} channels</span>
+          <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">{' '}{tr("Locker room channels")}{' '}</h2>
+          <span className="text-[10px] text-white/30">{app.channels.length}{' '}{tr("channels")}</span>
         </div>
         <div className="glass divide-y divide-white/[0.06] overflow-hidden rounded-2xl">
           {app.channels.map((channel) => {
@@ -250,9 +239,7 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
                   <div className="flex items-center gap-2">
                     <p className="truncate text-[12.5px] font-semibold text-white">{channel.slug}</p>
                     {channel.unread > 0 && (
-                      <span className="rounded-full bg-emerald-500 px-1.5 text-[8.5px] font-bold text-[#04130d]">
-                        new
-                      </span>
+                      <span className="rounded-full bg-emerald-500 px-1.5 text-[8.5px] font-bold text-[#04130d]">{' '}{tr("new")}{' '}</span>
                     )}
                   </div>
                   <p className="mt-0.5 truncate text-[10.5px] text-white/40">
@@ -270,10 +257,8 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
 
       <section>
         <div className="mb-2 flex items-center justify-between px-1">
-          <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">
-            Direct messages
-          </h2>
-          <Badge tone="pitch">Recruit ringers</Badge>
+          <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">{' '}{tr("Direct messages")}{' '}</h2>
+          <Badge tone="pitch">{tr("Recruit ringers")}</Badge>
         </div>
         <div className="space-y-2">
           {app.dms.map((dm) => {
@@ -353,10 +338,8 @@ export function ChatRoom({ kind, id, onBack }) {
   if (!channel && !dm) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3">
-        <p className="text-sm text-white/60">Conversation not found</p>
-        <button onClick={onBack} className="text-xs font-semibold text-emerald-400">
-          Go back
-        </button>
+        <p className="text-sm text-white/60">{tr("Conversation not found")}</p>
+        <button onClick={onBack} className="text-xs font-semibold text-emerald-400">{' '}{tr("Go back")}{' '}</button>
       </div>
     )
   }
@@ -367,7 +350,7 @@ export function ChatRoom({ kind, id, onBack }) {
         <button
           onClick={onBack}
           className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white transition active:bg-white/15"
-          aria-label="Back"
+          aria-label={tr("Back")}
         >
           <ArrowLeft size={17} />
         </button>
@@ -381,7 +364,7 @@ export function ChatRoom({ kind, id, onBack }) {
                 {channel.slug}
               </p>
               <p className="truncate text-[10px] text-white/40">
-                {channel.members.toLocaleString()} members · {channel.description}
+                {channel.members.toLocaleString()}{' '}{tr("members ·")}{' '}{channel.description}
               </p>
             </div>
           </>
@@ -394,21 +377,18 @@ export function ChatRoom({ kind, id, onBack }) {
                 {player?.verified && <VerifiedBadge size={14} className="ml-1" />}
               </p>
               <p className="text-[10px] text-white/40">
-                {player?.position} · {player?.reliability}% reliability
-              </p>
+                {player?.position} · {player?.reliability}{tr("% reliability")}{' '}</p>
             </div>
             <button
               onClick={() => {
                 if (window.confirm('Report this player to moderators?')) app.reportPlayer(player.id, 'Reported from chat')
               }}
               className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 bg-white/[0.05] text-white/50"
-              aria-label="Report player"
+              aria-label={tr("Report player")}
             >
               <Flag size={13} />
             </button>
-            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[8.5px] font-bold uppercase tracking-wider text-emerald-300">
-              Online
-            </span>
+            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[8.5px] font-bold uppercase tracking-wider text-emerald-300">{' '}{tr("Online")}{' '}</span>
           </>
         )}
       </header>
@@ -416,9 +396,7 @@ export function ChatRoom({ kind, id, onBack }) {
       <div className="-mx-4 flex-1 space-y-3 overflow-y-auto px-4 py-4 no-scrollbar">
         {isChannel && (
           <div className="mb-4 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
-            <p className="text-[10.5px] leading-relaxed text-white/40">
-              Public channel for {channel.description.toLowerCase()}. Be useful, be quick, no spam.
-            </p>
+            <p className="text-[10.5px] leading-relaxed text-white/40">{' '}{tr("Public channel for")}{' '}{channel.description.toLowerCase()}{tr(". Be useful, be quick, no spam.")}{' '}</p>
           </div>
         )}
         {messages.map((message) => {
@@ -439,7 +417,7 @@ export function ChatRoom({ kind, id, onBack }) {
               <div className={`max-w-[78%] ${mine ? 'text-right' : ''}`}>
                 <div className={`flex items-baseline gap-1.5 ${mine ? 'justify-end' : ''}`}>
                   <span className="text-[10px] font-semibold text-white/75">
-                    {mine ? 'You' : author?.name}
+                    {mine ? tr("You") : author?.name}
                   </span>
                   <span className="text-[8.5px] text-white/30">{message.t}</span>
                 </div>
@@ -473,7 +451,7 @@ export function ChatRoom({ kind, id, onBack }) {
           type="submit"
           disabled={!draft.trim()}
           className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500 text-[#04130d] disabled:opacity-40"
-          aria-label="Send"
+          aria-label={tr("Send")}
         >
           <Send size={15} />
         </button>

@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
 import { ForYou, LeaderboardCard, OpenSubs, VenueMarket } from '../components/FeaturePanels'
-import { useLanguage } from '../lib/i18n'
+import { tr, useLanguage } from '../lib/i18n'
 import { Wordmark } from '../components/Logo'
 import { Avatar } from '../components/ui'
 import { VerifiedBadge } from '../components/VerifiedBadge'
@@ -187,7 +187,7 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
               value={language}
               onChange={(event) => setLanguage(event.target.value)}
               className="h-10 rounded-full border border-white/10 bg-white/5 px-2 text-[11px] text-white/70"
-              aria-label="Language"
+              aria-label={tr("Language")}
             >
               {languages.map((code) => (
                 <option key={code} value={code}>{code.toUpperCase()}</option>
@@ -196,21 +196,21 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
             <button
               onClick={() => setUserSearchOpen(true)}
               className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70 transition hover:bg-white/10"
-              aria-label="Find players"
+              aria-label={tr("Find players")}
             >
               <Search size={16} />
             </button>
             <button
               onClick={() => setRulesOpen(true)}
               className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70 transition hover:bg-white/10"
-              aria-label="Community rules"
+              aria-label={tr("Community rules")}
             >
               <Shield size={16} />
             </button>
             <button
               onClick={openNotifications}
               className="relative grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70 transition hover:bg-white/10"
-              aria-label="Notifications"
+              aria-label={tr("Notifications")}
             >
               <Bell size={16} />
               {unreadNotifications > 0 && (
@@ -231,12 +231,10 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
             <span className="min-w-0">
               <span className="block truncate text-[13px] font-semibold text-white">{city}</span>
               <span className="block text-[10px] text-white/40">
-                {cityMatches.length} pitch{cityMatches.length === 1 ? '' : 'es'} live near you
-              </span>
+                {cityMatches.length}{' '}{tr("pitch")}{cityMatches.length === 1 ? '' : 'es'}{' '}{tr("live near you")}{' '}</span>
             </span>
           </span>
-          <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-white/40">
-            Change <ChevronDown size={13} />
+          <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-white/40">{' '}{tr("Change")}{' '}<ChevronDown size={13} />
           </span>
         </button>
       </header>
@@ -246,15 +244,13 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-400/80">
             {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}
           </p>
-          <h1 className="mt-1 font-display text-[22px] font-bold leading-tight tracking-tight text-white">
-            Find your next game
-          </h1>
+          <h1 className="mt-1 font-display text-[22px] font-bold leading-tight tracking-tight text-white">{' '}{tr("Find your next game")}{' '}</h1>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => setFiltersOpen(true)}
             className="relative grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-emerald-300"
-            aria-label={filterCount > 0 ? `Open filters, ${filterCount} active` : 'Open filters'}
+            aria-label={filterCount > 0 ? `Open filters, ${filterCount} active` : tr("Open filters")}
           >
             <SlidersHorizontal size={17} />
             {filterCount > 0 && (
@@ -266,7 +262,7 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
           <button
             onClick={() => setView(view === 'feed' ? 'map' : 'feed')}
             className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-emerald-300"
-            aria-label="Toggle map"
+            aria-label={tr("Toggle map")}
           >
             {view === 'feed' ? <Map size={17} /> : <LayoutGrid size={17} />}
           </button>
@@ -276,9 +272,7 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
       {myMatches.length > 0 && (
         <section className="mb-4">
           <div className="mb-2 flex items-center justify-between px-1">
-            <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">
-              Your matches
-            </h2>
+            <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">{' '}{tr("Your matches")}{' '}</h2>
             <span className="text-[10px] text-emerald-400/80">
               {hostingCount > 0 ? `${hostingCount} hosting` : `${myMatches.length} joined`}
             </span>
@@ -299,8 +293,8 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
                     {dayLabel(match.kickoff)} {timeLabel(match.kickoff)} · {match.neighborhood}
                   </p>
                 </div>
-                <Badge tone={match.hostId === app.me.id ? 'pitch' : 'neutral'}>
-                  {match.hostId === app.me.id ? 'Hosting' : 'Joined'}
+                <Badge tone={match.hostId === app.me.id ? tr("pitch") : 'neutral'}>
+                  {match.hostId === app.me.id ? tr("Hosting") : tr("Joined")}
                 </Badge>
               </button>
             ))}
@@ -315,28 +309,28 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
         <div className="flex gap-2">
           {FORMATS.map((option) => (
             <Pill key={option} active={format === option} onClick={() => setFormat(option)}>
-              {option === 'All' ? 'All formats' : option}
+              {option === 'All' ? tr('All formats') : option}
             </Pill>
           ))}
         </div>
         <div className="flex gap-2">
           {DAYS.map((option) => (
             <Pill key={option} active={day === option} onClick={() => setDay(option)}>
-              {option === 'All' ? 'Any day' : option}
+              {option === 'All' ? tr('Any day') : tr(option)}
             </Pill>
           ))}
         </div>
         <div className="flex gap-2">
           {SKILLS.map((option) => (
             <Pill key={option} active={skill === option} onClick={() => setSkill(option)}>
-              {option === 'All' ? 'All levels' : option}
+              {option === 'All' ? tr('All levels') : option}
             </Pill>
           ))}
         </div>
         <div className="flex gap-2">
           {['All', 'GK', 'DEF', 'MID', 'FWD'].map((option) => (
             <Pill key={option} active={positionNeeded === option} onClick={() => setPositionNeeded(option)}>
-              {option === 'All' ? 'Any position' : option}
+              {option === 'All' ? tr('Any position') : option}
             </Pill>
           ))}
         </div>
@@ -356,7 +350,7 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
               setNearMe(true)
             }}
           >
-            {nearMe ? 'Near me' : 'Use my location'}
+            {nearMe ? tr('Near me') : tr('Use my location')}
           </Pill>
           {nearMe && (
             <select
@@ -365,7 +359,7 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
               className="rounded-full border border-white/10 bg-white/5 px-2 text-[10px] text-white/70"
             >
               {[5, 10, 25, 50].map((d) => (
-                <option key={d} value={d}>{d} km</option>
+                <option key={d} value={d}>{d}{' '}{tr("km")}</option>
               ))}
             </select>
           )}
@@ -385,18 +379,15 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
 
       <div className="mb-3 flex items-center justify-between px-1">
         <p className="text-[11px] text-white/45">
-          <span className="font-semibold text-white/80">{matches.length} matches</span>
-          {filterCount > 0 ? ` · ${filterCount} filter${filterCount > 1 ? 's' : ''} on` : ' near you'}
+          <span className="font-semibold text-white/80">{matches.length}{' '}{tr("matches")}</span>
+          {filterCount > 0 ? ` · ${filterCount} filter${filterCount > 1 ? 's' : ''} on` : tr("near you")}
         </p>
         <div className="flex items-center gap-2">
           {filterCount > 0 && (
-            <button onClick={clearFilters} className="text-[11px] font-semibold text-emerald-400">
-              Reset
-            </button>
+            <button onClick={clearFilters} className="text-[11px] font-semibold text-emerald-400">{' '}{tr("Reset")}{' '}</button>
           )}
           <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-white/50">
-            {openSpots} spots open
-          </span>
+            {openSpots}{' '}{tr("spots open")}{' '}</span>
         </div>
       </div>
 
@@ -412,15 +403,13 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
         ) : (
           <EmptyState
             icon={<MapPin size={20} />}
-            title="No pins on this map"
+            title={tr("No pins on this map")}
             body="Nothing matches those filters in this city yet. Widen the day or format to see more pitches."
             action={
               <button
                 onClick={clearFilters}
                 className="mt-1 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-300"
-              >
-                Clear filters
-              </button>
+              >{' '}{tr("Clear filters")}{' '}</button>
             }
           />
         )
@@ -444,8 +433,7 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
             onClick={onCreate}
             className="glass flex w-full items-center justify-center gap-2 rounded-2xl border-dashed py-4 text-xs font-semibold text-white/55"
           >
-            <Plus size={14} /> Can't find your pitch? Create a match
-          </button>
+            <Plus size={14} />{' '}{tr("Can't find your pitch? Create a match")}{' '}</button>
         </div>
       ) : cityMatches.length === 0 ? (
         <EmptyState
@@ -459,23 +447,19 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
                 setCityOpen(false)
               }}
               className="mt-1 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-300"
-            >
-              Back to Casablanca
-            </button>
+            >{' '}{tr("Back to Casablanca")}{' '}</button>
           }
         />
       ) : (
         <EmptyState
           icon={<MapPin size={20} />}
-          title="No matches fit those filters"
+          title={tr("No matches fit those filters")}
           body="Try a different day, format or skill tier — new lobbies are posted every evening."
           action={
             <button
               onClick={clearFilters}
               className="mt-1 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-300"
-            >
-              Clear filters
-            </button>
+            >{' '}{tr("Clear filters")}{' '}</button>
           }
         />
       )}
@@ -483,36 +467,30 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
       <VenueMarket />
       <LeaderboardCard />
 
-      <Modal open={filtersOpen} onClose={() => setFiltersOpen(false)} title="More filters">
+      <Modal open={filtersOpen} onClose={() => setFiltersOpen(false)} title={tr("More filters")}>
         <div className="space-y-3">
           <label className="block">
-            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-              Neighborhood
-            </span>
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Neighborhood")}{' '}</span>
             <input
               value={neighborhoodQuery}
               onChange={(event) => setNeighborhoodQuery(event.target.value)}
-              placeholder="e.g. Maârif"
+              placeholder={tr("e.g. Maârif")}
               className="w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-[12.5px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-              Max price per player (MAD)
-            </span>
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Max price per player (MAD)")}{' '}</span>
             <input
               type="number"
               min="0"
               value={maxPrice}
               onChange={(event) => setMaxPrice(event.target.value)}
-              placeholder="Any"
+              placeholder={tr("Any")}
               className="w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-[12.5px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
             />
           </label>
           <div>
-            <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-              Time of day
-            </span>
+            <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Time of day")}{' '}</span>
             <div className="flex flex-wrap gap-1.5">
               {[
                 { value: 'any', label: 'Any' },
@@ -534,22 +512,17 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
           <button
             onClick={clearFilters}
             className="w-full rounded-xl border border-white/10 bg-white/[0.03] py-2.5 text-[11px] font-semibold text-white/60 transition hover:bg-white/[0.06]"
-          >
-            Clear all filters
-          </button>
+          >{' '}{tr("Clear all filters")}{' '}</button>
           <button
             onClick={() => setFiltersOpen(false)}
             className="w-full rounded-xl bg-emerald-500/25 py-2.5 text-[11px] font-bold text-emerald-300"
-          >
-            Show {matches.length} match{matches.length === 1 ? '' : 'es'}
+          >{' '}{tr("Show")}{' '}{matches.length}{' '}{tr("match")}{matches.length === 1 ? '' : 'es'}
           </button>
         </div>
       </Modal>
 
-      <Modal open={cityOpen} onClose={() => setCityOpen(false)} title="Choose your city">
-        <p className="-mt-2 mb-3 text-[11px] text-white/45">
-          Matchday shows pitches within your city. We are expanding every month.
-        </p>
+      <Modal open={cityOpen} onClose={() => setCityOpen(false)} title={tr("Choose your city")}>
+        <p className="-mt-2 mb-3 text-[11px] text-white/45">{' '}{tr("Matchday shows pitches within your city. We are expanding every month.")}{' '}</p>
         <div className="space-y-1.5">
           {cities.map((option) => {
             const count = app.matches.filter(
@@ -572,7 +545,7 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
                 <span>
                   <span className="block text-[13px] font-semibold text-white">{option}</span>
                   <span className="block text-[10.5px] text-white/40">
-                    {count > 0 ? `${count} live matches` : 'No matches yet'}
+                    {count > 0 ? `${count} live matches` : tr("No matches yet")}
                   </span>
                 </span>
                 {active && <Check size={16} className="text-emerald-400" />}
@@ -582,7 +555,7 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
         </div>
       </Modal>
 
-      <Modal open={notifOpen} onClose={() => setNotifOpen(false)} title="Notifications">
+      <Modal open={notifOpen} onClose={() => setNotifOpen(false)} title={tr("Notifications")}>
         <div className="space-y-2">
           {app.notifications.map((notification) => {
             const Icon = NOTIF_ICONS[notification.icon] || Bell
@@ -608,27 +581,25 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
             onOpenChats()
           }}
           className="mt-4 w-full rounded-xl bg-emerald-500/15 py-2.5 text-xs font-bold text-emerald-300"
-        >
-          Open chats
-        </button>
+        >{' '}{tr("Open chats")}{' '}</button>
         <div className="mt-2 flex justify-center">
-          <Badge tone="pitch">All caught up</Badge>
+          <Badge tone="pitch">{tr("All caught up")}</Badge>
         </div>
       </Modal>
 
-      <Modal open={userSearchOpen} onClose={() => setUserSearchOpen(false)} title="Find players">
+      <Modal open={userSearchOpen} onClose={() => setUserSearchOpen(false)} title={tr("Find players")}>
         <div className="space-y-3">
           <div className="flex gap-2">
             <input
               value={userQuery}
               onChange={(event) => setUserQuery(event.target.value)}
-              placeholder="Search by name or username"
+              placeholder={tr("Search by name or username")}
               className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-[12px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
             />
             <button
               onClick={() => setUserTerm(userQuery.trim())}
               className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500 text-[#04130d]"
-              aria-label="Search users"
+              aria-label={tr("Search users")}
             >
               <Search size={15} />
             </button>
@@ -660,19 +631,19 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
                           {player.verified && <VerifiedBadge size={13} className="ml-1" />}
                         </p>
                         <p className="text-[9.5px] text-white/40">
-                          @{player.username} · {player.online ? 'Online' : 'Offline'}
+                          @{player.username} · {player.online ? tr("Online") : tr("Offline")}
                         </p>
                       </div>
                       {!isFriend && !pendingOut && (
                         <button
                           onClick={() => app.sendInvite(player.id)}
                           className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/20 text-emerald-300"
-                          aria-label="Send invite"
+                          aria-label={tr("Send invite")}
                         >
                           <UserPlus size={14} />
                         </button>
                       )}
-                      {pendingOut && <span className="text-[9px] font-semibold text-amber-300">Pending</span>}
+                      {pendingOut && <span className="text-[9px] font-semibold text-amber-300">{tr("Pending")}</span>}
                       <button
                         onClick={() => {
                           app.ensureDm(player.id)
@@ -680,14 +651,14 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
                           onOpenDm?.(player.id)
                         }}
                         className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06] text-white/70"
-                        aria-label="Chat"
+                        aria-label={tr("Chat")}
                       >
                         <MessageCircle size={14} />
                       </button>
                       <button
                         onClick={() => app.blockPlayer(player.id)}
                         className="grid h-8 w-8 place-items-center rounded-lg bg-rose-500/10 text-rose-300"
-                        aria-label="Block"
+                        aria-label={tr("Block")}
                       >
                         <X size={14} />
                       </button>
@@ -699,19 +670,19 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
                   p.id !== app.me.id &&
                   (p.name.toLowerCase().includes(userTerm.toLowerCase()) ||
                     (p.username || '').toLowerCase().includes(userTerm.toLowerCase())),
-              ).length === 0 && <p className="py-2 text-center text-[11px] text-white/40">No players found</p>}
+              ).length === 0 && <p className="py-2 text-center text-[11px] text-white/40">{tr("No players found")}</p>}
             </div>
           )}
         </div>
       </Modal>
 
-      <Modal open={rulesOpen} onClose={() => setRulesOpen(false)} title="Community rules">
+      <Modal open={rulesOpen} onClose={() => setRulesOpen(false)} title={tr("Community rules")}>
         <div className="space-y-2 text-[11.5px] leading-relaxed text-white/70">
-          <p>• Show up on time or cancel early — late cancellations and no-shows lower your reliability score.</p>
-          <p>• Be respectful in chat. Hosts can delete messages; abuse can be reported.</p>
-          <p>• Pay your share of the pitch.</p>
-          <p>• Report players who ghost, harass, or cheat.</p>
-          <p>• Blocked players cannot see your profile or message you.</p>
+          <p>{tr("• Show up on time or cancel early — late cancellations and no-shows lower your reliability score.")}</p>
+          <p>{tr("• Be respectful in chat. Hosts can delete messages; abuse can be reported.")}</p>
+          <p>{tr("• Pay your share of the pitch.")}</p>
+          <p>{tr("• Report players who ghost, harass, or cheat.")}</p>
+          <p>{tr("• Blocked players cannot see your profile or message you.")}</p>
         </div>
       </Modal>
     </div>

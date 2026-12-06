@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, Download, MoreVertical, Share, Smartphone } from 'lucide-react'
 import { Emblem } from './Logo'
 import { Modal } from './ui'
+import { tr } from '../lib/i18n'
 
 const DISMISS_KEY = 'matchday.a2hs.dismissed'
 
@@ -60,15 +61,15 @@ export function InstallPrompt() {
       ]
 
   return (
-    <Modal open={open} onClose={() => setOpen(false)} title="Add Matchday to your home screen">
+    <Modal open={open} onClose={() => setOpen(false)} title={tr("Add Matchday to your home screen")}>
       <div className="flex items-start gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/15">
           <Emblem size={24} />
         </span>
         <p className="text-[11px] leading-relaxed text-white/60">
           {standalone
-            ? 'Matchday is already on your home screen. You are using the full-screen app right now.'
-            : 'No download, no app store. Add Matchday to your home screen and it opens full screen with one tap.'}
+            ? tr("Matchday is already on your home screen. You are using the full-screen app right now.")
+            : tr("No download, no app store. Add Matchday to your home screen and it opens full screen with one tap.")}
         </p>
       </div>
 
@@ -96,8 +97,8 @@ export function InstallPrompt() {
             )}
             <p className="text-[10px] leading-relaxed text-emerald-100/70">
               {isIOS
-                ? 'The Share icon is the square with an arrow pointing up.'
-                : 'The menu sits in your browser’s top-right corner.'}
+                ? tr("The Share icon is the square with an arrow pointing up.")
+                : tr("The menu sits in your browser's top-right corner.")}
             </p>
           </div>
         </>
@@ -107,21 +108,16 @@ export function InstallPrompt() {
         <button
           onClick={() => setOpen(false)}
           className="flex-1 rounded-xl border border-white/10 bg-white/[0.04] py-2.5 text-[11.5px] font-semibold text-white/65"
-        >
-          Not now
-        </button>
+        >{' '}{tr("Not now")}{' '}</button>
         <button
           onClick={dismissForever}
           className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500/15 py-2.5 text-[11.5px] font-bold text-emerald-300"
         >
-          <Check size={13} /> Got it
-        </button>
+          <Check size={13} />{' '}{tr("Got it")}{' '}</button>
       </div>
 
       <p className="mt-2 flex items-center justify-center gap-1.5 text-[9px] text-white/25">
-        {isIOS ? <Smartphone size={10} /> : <Download size={10} />}
-        Works offline for match cards and chats you have already opened.
-      </p>
+        {isIOS ? <Smartphone size={10} /> : <Download size={10} />}{' '}{tr("Works offline for match cards and chats you have already opened.")}{' '}</p>
     </Modal>
   )
 }

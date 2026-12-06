@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
 import { api } from '../lib/api'
-import { useLanguage } from '../lib/i18n'
+import { tr, useLanguage } from '../lib/i18n'
 import { Avatar, Badge, Modal, Pill, SectionTitle } from '../components/ui'
 import { Emblem } from '../components/Logo'
 import { VerifiedBadge } from '../components/VerifiedBadge'
@@ -43,23 +43,19 @@ function MvpVote({ entry }) {
     <div className="mt-2.5 rounded-xl border border-white/[0.07] bg-black/20 p-2.5">
       <div className="flex items-center justify-between">
         <p className="flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-amber-300/90">
-          <Medal size={11} /> Vote MVP
-        </p>
+          <Medal size={11} />{' '}{tr("Vote MVP")}{' '}</p>
         {voted ? (
           <span className="flex items-center gap-1 text-[9.5px] font-semibold text-emerald-300">
-            <Star size={11} /> Vote locked
-          </span>
+            <Star size={11} />{' '}{tr("Vote locked")}{' '}</span>
         ) : (
-          <span className="text-[9px] text-white/35">Open for 24h</span>
+          <span className="text-[9px] text-white/35">{tr("Open for 24h")}</span>
         )}
       </div>
 
       {voted ? (
         <div className="mt-2 flex items-center gap-2">
           <Avatar player={votedPlayer} size="xs" />
-          <p className="text-[11px] text-white/70">
-            You voted <span className="font-semibold text-white">{votedPlayer?.name}</span> as MVP
-          </p>
+          <p className="text-[11px] text-white/70">{' '}{tr("You voted")}{' '}<span className="font-semibold text-white">{votedPlayer?.name}</span>{' '}{tr("as MVP")}{' '}</p>
         </div>
       ) : (
         <>
@@ -96,9 +92,7 @@ function MvpVote({ entry }) {
               app.showToast(`MVP vote sent for ${app.playerById(selected)?.name.split(' ')[0]}`)
             }}
             className="mt-2 w-full rounded-lg bg-emerald-500/20 py-1.5 text-[10px] font-bold text-emerald-300 disabled:opacity-35"
-          >
-            Confirm MVP vote
-          </button>
+          >{' '}{tr("Confirm MVP vote")}{' '}</button>
         </>
       )}
     </div>
@@ -160,11 +154,11 @@ export function Profile({ onOpenAccount }) {
     <div className="pb-6">
       <header className="sticky top-0 z-30 -mx-4 mb-4 border-b border-white/[0.06] bg-[#0B0F19]/90 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="font-display text-[22px] font-bold tracking-tight text-white">Profile</h1>
+          <h1 className="font-display text-[22px] font-bold tracking-tight text-white">{tr("Profile")}</h1>
           <button
             onClick={onOpenAccount}
             className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70 transition active:bg-white/15"
-            aria-label="Account settings"
+            aria-label={tr("Account settings")}
           >
             <Settings size={17} />
           </button>
@@ -179,18 +173,12 @@ export function Profile({ onOpenAccount }) {
 
         <div className="relative flex items-start justify-between">
           <div>
-            <p className="text-[8px] font-bold uppercase tracking-[0.32em] text-emerald-200/70">
-              Matchday Player
-            </p>
-            <p className="mt-0.5 text-[8px] font-semibold uppercase tracking-[0.18em] text-white/30">
-              Season 26 · Casablanca
-            </p>
+            <p className="text-[8px] font-bold uppercase tracking-[0.32em] text-emerald-200/70">{' '}{tr("Matchday Player")}{' '}</p>
+            <p className="mt-0.5 text-[8px] font-semibold uppercase tracking-[0.18em] text-white/30">{' '}{tr("Season 26 · Casablanca")}{' '}</p>
           </div>
           <div className="text-right">
             <p className="font-display text-[30px] font-black leading-none text-emerald-300">{reliability}</p>
-            <p className="-mt-1 text-[7.5px] font-bold uppercase tracking-[0.18em] text-emerald-100/50">
-              Reliability
-            </p>
+            <p className="-mt-1 text-[7.5px] font-bold uppercase tracking-[0.18em] text-emerald-100/50">{' '}{tr("Reliability")}{' '}</p>
           </div>
         </div>
 
@@ -211,11 +199,9 @@ export function Profile({ onOpenAccount }) {
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               <Badge tone="pitch">
-                <Footprints size={9} /> {me.foot} foot
-              </Badge>
+                <Footprints size={9} /> {me.foot}{' '}{tr("foot")}{' '}</Badge>
               <Badge tone="amber">
-                <Trophy size={9} /> {mvpTotal} MVP
-              </Badge>
+                <Trophy size={9} /> {mvpTotal}{' '}{tr("MVP")}{' '}</Badge>
             </div>
           </div>
         </div>
@@ -243,18 +229,15 @@ export function Profile({ onOpenAccount }) {
               style={{ width: `${reliability}%` }}
             />
           </div>
-          <p className="mt-1.5 text-[8.5px] text-white/35">
-            Shows up · {me.bio}
+          <p className="mt-1.5 text-[8.5px] text-white/35">{' '}{tr("Shows up ·")}{' '}{me.bio}
           </p>
         </div>
       </div>
 
       <div className="mt-5">
         <SectionTitle
-          action={<span className="text-[10px] text-white/35">{app.history.length} played</span>}
-        >
-          Match history
-        </SectionTitle>
+          action={<span className="text-[10px] text-white/35">{app.history.length}{' '}{tr("played")}</span>}
+        >{' '}{tr("Match history")}{' '}</SectionTitle>
         <div className="space-y-2.5">
           {app.history.map((entry) => (
             <div key={entry.id} className="glass rounded-2xl p-3.5">
@@ -294,12 +277,9 @@ export function Profile({ onOpenAccount }) {
               onClick={openEdit}
               className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-emerald-300"
             >
-              <Pencil size={10} /> Edit
-            </button>
+              <Pencil size={10} />{' '}{tr("Edit")}{' '}</button>
           }
-        >
-          Player details
-        </SectionTitle>
+        >{' '}{tr("Player details")}{' '}</SectionTitle>
         <div className="glass divide-y divide-white/[0.06] overflow-hidden rounded-2xl">
           {[
             { icon: MapPin, label: 'Preferred position', value: me.position },
@@ -320,19 +300,19 @@ export function Profile({ onOpenAccount }) {
       </div>
 
       <div className="mt-5">
-        <SectionTitle>My teams</SectionTitle>
+        <SectionTitle>{tr("My teams")}</SectionTitle>
         <div className="glass rounded-2xl p-3.5 space-y-3">
           <div className="flex gap-2">
             <input
               value={teamName}
               onChange={(e) => setTeamName(e.target.value)}
-              placeholder="Team name"
+              placeholder={tr("Team name")}
               className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[12px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
             />
             <input
               value={teamMembers}
               onChange={(e) => setTeamMembers(e.target.value)}
-              placeholder="Member ids (comma)"
+              placeholder={tr("Member ids (comma)")}
               className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[12px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
             />
             <button
@@ -350,21 +330,19 @@ export function Profile({ onOpenAccount }) {
                 loadTeams()
               }}
               className="rounded-xl bg-emerald-500/20 px-3 py-2 text-[10px] font-bold text-emerald-300 transition disabled:cursor-not-allowed disabled:opacity-35"
-            >
-              Create
-            </button>
+            >{' '}{tr("Create")}{' '}</button>
           </div>
           {teams.map((team) => (
             <div key={team.id} className="rounded-xl border border-white/[0.06] bg-black/20 p-2.5">
               <p className="text-[12px] font-semibold text-white">{team.name}</p>
-              <p className="text-[9.5px] text-white/40">{team.memberIds?.length || 0} members</p>
+              <p className="text-[9.5px] text-white/40">{team.memberIds?.length || 0}{' '}{tr("members")}</p>
               <div className="mt-2 flex gap-2">
                 <select
                   value={inviteMatchId}
                   onChange={(e) => setInviteMatchId(e.target.value)}
                   className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-[10px] text-white"
                 >
-                  <option value="">Select match</option>
+                  <option value="">{tr("Select match")}</option>
                   {app.matches.filter((m) => m.hostId === app.me.id).map((m) => (
                     <option key={m.id} value={m.id}>{m.venue}</option>
                   ))}
@@ -377,24 +355,22 @@ export function Profile({ onOpenAccount }) {
                     loadTeams()
                   }}
                   className="rounded-xl bg-emerald-500/20 px-3 py-1.5 text-[10px] font-bold text-emerald-300"
-                >
-                  Invite
-                </button>
+                >{' '}{tr("Invite")}{' '}</button>
               </div>
               <TeamAvailability team={team} />
             </div>
           ))}
-          {teams.length === 0 && <p className="text-[11px] text-white/40">No teams yet.</p>}
+          {teams.length === 0 && <p className="text-[11px] text-white/40">{tr("No teams yet.")}</p>}
         </div>
       </div>
 
       <AdminConsole />
       <NotificationPrefsCard />
 
-      <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit player details">
+      <Modal open={editOpen} onClose={() => setEditOpen(false)} title={tr("Edit player details")}>
         <div className="space-y-4">
           <div>
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-white/40">Preferred positions</p>
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-white/40">{tr("Preferred positions")}</p>
             <div className="grid grid-cols-4 gap-1.5">
               {['GK', 'DEF', 'MID', 'FWD'].map((pos) => {
                 const active = editPositions.includes(pos)
@@ -418,7 +394,7 @@ export function Profile({ onOpenAccount }) {
           </div>
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-white/40">Skill rating</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-white/40">{tr("Skill rating")}</p>
               <span className="text-[12px] font-bold text-emerald-300">{Number(editSkill).toFixed(1)}/5</span>
             </div>
             <input
@@ -428,7 +404,7 @@ export function Profile({ onOpenAccount }) {
               step="0.5"
               value={editSkill}
               onChange={(e) => setEditSkill(Number(e.target.value))}
-              aria-label="Skill rating out of 5"
+              aria-label={tr("Skill rating out of 5")}
               className="h-6 w-full cursor-pointer accent-emerald-400"
             />
           </div>
@@ -437,7 +413,7 @@ export function Profile({ onOpenAccount }) {
             disabled={savingEdit}
             className="w-full rounded-xl bg-emerald-500/25 py-2.5 text-[12px] font-bold text-emerald-300 disabled:opacity-40"
           >
-            {savingEdit ? 'Saving…' : 'Save changes'}
+            {savingEdit ? tr("Saving…") : tr("Save changes")}
           </button>
         </div>
       </Modal>

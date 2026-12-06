@@ -1,6 +1,7 @@
 import { MapPin, Clock, Users, Zap, ChevronRight, Check } from 'lucide-react'
 import { Badge, ProgressBar, Avatar } from './ui'
 import { dayLabel, money, timeLabel } from '../lib/utils'
+import { tr } from '../lib/i18n'
 
 export function MatchCard({ match, squadsFor, onOpen, onJoin, onJoinWaitlist, joined, compact = false }) {
   const filled = match.squad.length
@@ -44,7 +45,7 @@ export function MatchCard({ match, squadsFor, onOpen, onJoin, onJoinWaitlist, jo
               {match.skill}
             </Badge>
             <Badge tone="neutral">{match.format}</Badge>
-            {match.visibility === 'private' && <Badge tone="amber">Private</Badge>}
+            {match.visibility === 'private' && <Badge tone="amber">{tr("Private")}</Badge>}
           </div>
           <h3 className="mt-2 truncate font-display text-[17px] font-semibold leading-tight text-white">
             {match.venue}
@@ -56,9 +57,9 @@ export function MatchCard({ match, squadsFor, onOpen, onJoin, onJoinWaitlist, jo
         </button>
         <div className="shrink-0 text-right">
           <p className="font-display text-lg font-bold leading-none text-white">{match.price}</p>
-          <p className="mt-1 text-[9px] font-semibold uppercase tracking-wider text-white/40">MAD / player</p>
+          <p className="mt-1 text-[9px] font-semibold uppercase tracking-wider text-white/40">{tr("MAD / player")}</p>
           {match.fieldPrice > 0 && (
-            <p className="mt-0.5 text-[9px] text-white/35">{match.fieldPrice} MAD field</p>
+            <p className="mt-0.5 text-[9px] text-white/35">{match.fieldPrice}{' '}{tr("MAD field")}</p>
           )}
         </div>
       </div>
@@ -72,8 +73,7 @@ export function MatchCard({ match, squadsFor, onOpen, onJoin, onJoinWaitlist, jo
         </span>
         <span className="inline-flex items-center gap-1.5">
           <Zap size={12} className="text-emerald-400/80" />
-          {match.duration} min
-        </span>
+          {match.duration}{' '}{tr("min")}{' '}</span>
         <span className="inline-flex items-center gap-1.5">
           <Users size={12} className="text-emerald-400/80" />
           {match.format}
@@ -83,14 +83,13 @@ export function MatchCard({ match, squadsFor, onOpen, onJoin, onJoinWaitlist, jo
       <div className="mt-3.5 rounded-xl border border-white/[0.06] bg-black/20 p-3">
         <div className="flex items-center justify-between text-[11px]">
           <span className="font-semibold text-white/75">
-            {filled}/{match.maxPlayers} Players
-          </span>
+            {filled}/{match.maxPlayers}{' '}{tr("Players")}{' '}</span>
           <span className={spots <= 3 ? 'font-semibold text-amber-300' : 'text-white/40'}>
-            {spots > 0 ? `${spots} spot${spots > 1 ? 's' : ''} left` : 'Squad full'}
+            {spots > 0 ? `${spots} spot${spots > 1 ? 's' : ''} left` : tr("Squad full")}
           </span>
         </div>
         <div className="mt-2">
-          <ProgressBar value={filled} max={match.maxPlayers} tone={spots <= 3 ? 'amber' : 'pitch'} />
+          <ProgressBar value={filled} max={match.maxPlayers} tone={spots <= 3 ? 'amber' : tr("pitch")} />
         </div>
         {urgent.length > 0 && (
           <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -119,7 +118,7 @@ export function MatchCard({ match, squadsFor, onOpen, onJoin, onJoinWaitlist, jo
             )}
           </div>
           <div className="leading-tight">
-            <p className="text-[9px] uppercase tracking-wider text-white/35">Host</p>
+            <p className="text-[9px] uppercase tracking-wider text-white/35">{tr("Host")}</p>
             <p className="max-w-[100px] truncate text-[10.5px] font-medium text-white/70">
               {host ? host.name.split(' ')[0] : 'Matchday'}
             </p>
@@ -131,23 +130,18 @@ export function MatchCard({ match, squadsFor, onOpen, onJoin, onJoinWaitlist, jo
             onClick={() => onOpen(match.id)}
             className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-4 py-2.5 text-xs font-bold text-emerald-200"
           >
-            <Check size={14} /> In squad
-            <ChevronRight size={14} className="opacity-60" />
+            <Check size={14} />{' '}{tr("In squad")}{' '}<ChevronRight size={14} className="opacity-60" />
           </button>
         ) : spots > 0 ? (
           <button
             onClick={() => onJoin(match.id)}
             className="rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-5 py-2.5 text-xs font-bold text-[#04130d] shadow-[0_8px_20px_-8px_rgba(16,185,129,0.9)] transition active:scale-[0.97]"
-          >
-            Join Match
-          </button>
+          >{' '}{tr("Join Match")}{' '}</button>
         ) : (
           <button
             onClick={() => onJoinWaitlist?.(match.id)}
             className="rounded-xl border border-amber-400/30 bg-amber-500/15 px-4 py-2.5 text-xs font-bold text-amber-200"
-          >
-            Join waitlist
-          </button>
+          >{' '}{tr("Join waitlist")}{' '}</button>
         )}
       </div>
     </article>

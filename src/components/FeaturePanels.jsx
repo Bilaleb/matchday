@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
-import { useLanguage } from '../lib/i18n'
+import { tr, useLanguage } from '../lib/i18n'
 import { Badge, Modal, Pill, SectionTitle } from './ui'
 
 const fmtKickoff = (iso) =>
@@ -55,9 +55,7 @@ export function PendingSyncChip() {
         <button
           onClick={() => app.syncNow?.()}
           className="rounded-md bg-sky-400/20 px-2 py-1 text-[9.5px] font-bold text-sky-100"
-        >
-          Retry
-        </button>
+        >{' '}{tr("Retry")}{' '}</button>
       )}
     </div>
   )
@@ -80,8 +78,8 @@ export function ForYou({ onOpenMatch }) {
   return (
     <section className="mb-4">
       <div className="mb-2 flex items-center justify-between px-1">
-        <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">{t('forYou')}</h2>
-        <span className="text-[10px] text-emerald-400/80">{t('forYouHint')}</span>
+        <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">{tr('For you')}</h2>
+        <span className="text-[10px] text-emerald-400/80">{tr('Matched to your profile')}</span>
       </div>
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar">
         {picks.map(({ match, reason }) => (
@@ -101,8 +99,7 @@ export function ForYou({ onOpenMatch }) {
               {fmtKickoff(match.kickoff)} · {match.neighborhood}
             </p>
             <p className="mt-1.5 text-[9.5px] font-semibold text-emerald-300/90">
-              {Math.max(0, match.maxPlayers - match.squad.length)} spots left
-            </p>
+              {Math.max(0, match.maxPlayers - match.squad.length)}{' '}{tr("spots left")}{' '}</p>
           </button>
         ))}
       </div>
@@ -136,10 +133,10 @@ export function OpenSubs({ onOpenMatch }) {
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[11.5px] font-semibold text-amber-100">
-                {match.venue} needs {sub.position || 'a player'}
+                {match.venue}{' '}{tr("needs")}{' '}{sub.position || tr("a player")}
               </p>
               <p className="truncate text-[9.5px] text-amber-100/60">
-                {fmtKickoff(match.kickoff)} · {sub.note || 'First to claim plays'}
+                {fmtKickoff(match.kickoff)} · {sub.note || tr("First to claim plays")}
               </p>
             </div>
             <button
@@ -153,9 +150,7 @@ export function OpenSubs({ onOpenMatch }) {
                 }
               }}
               className="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1.5 text-[10px] font-bold text-[#1a1002]"
-            >
-              Claim
-            </button>
+            >{' '}{tr("Claim")}{' '}</button>
           </div>
         )
       })}
@@ -172,8 +167,8 @@ export function LeaderboardCard() {
   if (!board.length) return null
   return (
     <section className="mt-5">
-      <SectionTitle action={<span className="text-[10px] text-white/35">Last 120 days</span>}>
-        {t('leaderboard')}
+      <SectionTitle action={<span className="text-[10px] text-white/35">{tr("Last 120 days")}</span>}>
+        {tr('Season leaderboard')}
       </SectionTitle>
       <div className={card}>
         <div className="space-y-1.5">
@@ -190,7 +185,7 @@ export function LeaderboardCard() {
               </span>
               <span className="min-w-0 flex-1 truncate text-[11.5px] font-semibold text-white">
                 {row.name}
-                {row.id === app.me.id && <span className="ml-1 text-[9px] text-emerald-300">you</span>}
+                {row.id === app.me.id && <span className="ml-1 text-[9px] text-emerald-300">{tr("you")}</span>}
               </span>
               <span className="text-[10px] text-white/45">{row.position || '—'}</span>
               <span className="w-10 text-right text-[11px] font-bold text-emerald-300">{row.goals}G</span>
@@ -198,9 +193,7 @@ export function LeaderboardCard() {
             </div>
           ))}
         </div>
-        <p className="mt-2 text-[9px] text-white/30">
-          Built from confirmed results. Goals, assists and clean sheets only count once both sides confirm.
-        </p>
+        <p className="mt-2 text-[9px] text-white/30">{' '}{tr("Built from confirmed results. Goals, assists and clean sheets only count once both sides confirm.")}{' '}</p>
       </div>
     </section>
   )
@@ -247,8 +240,8 @@ export function VenueMarket() {
 
   return (
     <section className="mt-5">
-      <SectionTitle action={<span className="text-[10px] text-white/35">{venues.length} venues</span>}>
-        {t('venues')}
+      <SectionTitle action={<span className="text-[10px] text-white/35">{venues.length}{' '}{tr("venues")}</span>}>
+        {tr('Pitches for hire')}
       </SectionTitle>
       <div className={card}>
         <div className="space-y-2">
@@ -265,12 +258,12 @@ export function VenueMarket() {
                     </p>
                   </div>
                   <span className="shrink-0 rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-300">
-                    {venue.pricePerHour ? `${venue.pricePerHour} MAD/h` : 'Ask price'}
+                    {venue.pricePerHour ? `${venue.pricePerHour} MAD/h` : tr("Ask price")}
                   </span>
                 </div>
                 <div className="mt-1.5 flex items-center justify-between">
                   <span className="text-[9px] text-white/35">
-                    {booked.length ? `${booked.length} confirmed slot${booked.length === 1 ? '' : 's'}` : 'No bookings yet'}
+                    {booked.length ? `${booked.length} confirmed slot${booked.length === 1 ? '' : 's'}` : tr("No bookings yet")}
                   </span>
                   <button
                     onClick={() => {
@@ -278,9 +271,7 @@ export function VenueMarket() {
                       setOpen(true)
                     }}
                     className="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[9.5px] font-bold text-emerald-300"
-                  >
-                    Request slot
-                  </button>
+                  >{' '}{tr("Request slot")}{' '}</button>
                 </div>
               </div>
             )
@@ -289,7 +280,7 @@ export function VenueMarket() {
 
         {mine.length > 0 && (
           <div className="mt-3">
-            <p className="mb-1.5 text-[9px] font-bold uppercase tracking-wider text-white/35">Your requests</p>
+            <p className="mb-1.5 text-[9px] font-bold uppercase tracking-wider text-white/35">{tr("Your requests")}</p>
             {mine.map((booking) => (
               <div key={booking.id} className="flex items-center justify-between gap-2 py-1">
                 <span className="min-w-0 truncate text-[10.5px] text-white/70">
@@ -309,7 +300,7 @@ export function VenueMarket() {
                 {booking.status === 'requested' && (
                   <button
                     onClick={() => app.decideVenueBooking(booking.id, 'cancelled')}
-                    aria-label="Cancel request"
+                    aria-label={tr("Cancel request")}
                     className="text-white/35"
                   >
                     <X size={12} />
@@ -322,25 +313,23 @@ export function VenueMarket() {
 
         {incoming.length > 0 && (
           <div className="mt-3">
-            <p className="mb-1.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300/80">
-              Requests for your venues
-            </p>
+            <p className="mb-1.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300/80">{' '}{tr("Requests for your venues")}{' '}</p>
             {incoming.map((booking) => (
               <div key={booking.id} className="flex items-center justify-between gap-2 py-1">
                 <span className="min-w-0 truncate text-[10.5px] text-white/70">
-                  {app.playerById(booking.bookedBy)?.name || 'Player'} · {booking.date} {booking.start}–{booking.end}
+                  {app.playerById(booking.bookedBy)?.name || tr("Player")} · {booking.date} {booking.start}–{booking.end}
                 </span>
                 <div className="flex shrink-0 gap-1">
                   <button
                     onClick={() => app.decideVenueBooking(booking.id, 'confirmed')}
-                    aria-label="Confirm booking"
+                    aria-label={tr("Confirm booking")}
                     className="grid h-6 w-6 place-items-center rounded-md bg-emerald-500/20 text-emerald-300"
                   >
                     <Check size={11} />
                   </button>
                   <button
                     onClick={() => app.decideVenueBooking(booking.id, 'declined')}
-                    aria-label="Decline booking"
+                    aria-label={tr("Decline booking")}
                     className="grid h-6 w-6 place-items-center rounded-md bg-rose-500/15 text-rose-300"
                   >
                     <X size={11} />
@@ -352,16 +341,16 @@ export function VenueMarket() {
         )}
       </div>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Request a pitch">
+      <Modal open={open} onClose={() => setOpen(false)} title={tr("Request a pitch")}>
         <div className="space-y-3">
           <label className="block">
-            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">Venue</span>
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">{tr("Venue")}</span>
             <select
               value={venueId}
               onChange={(event) => setVenueId(event.target.value)}
               className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-[12px] text-white"
             >
-              <option value="">Pick a venue</option>
+              <option value="">{tr("Pick a venue")}</option>
               {venues.map((venue) => (
                 <option key={venue.id} value={venue.id}>
                   {venue.name}
@@ -371,7 +360,7 @@ export function VenueMarket() {
           </label>
           <div className="grid grid-cols-3 gap-2">
             <label className="block">
-              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">Date</span>
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">{tr("Date")}</span>
               <input
                 type="date"
                 value={date}
@@ -380,7 +369,7 @@ export function VenueMarket() {
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">From</span>
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">{tr("From")}</span>
               <input
                 type="time"
                 value={start}
@@ -403,7 +392,7 @@ export function VenueMarket() {
             disabled={saving}
             className="w-full rounded-xl bg-emerald-500 py-2.5 text-[12px] font-bold text-[#04130d] disabled:opacity-40"
           >
-            {saving ? 'Sending…' : 'Send request to the venue'}
+            {saving ? tr("Sending…") : tr("Send request to the venue")}
           </button>
         </div>
       </Modal>
@@ -425,7 +414,7 @@ export function TeamsBalance({ match }) {
     <div className={card}>
       <div className="flex items-center justify-between">
         <p className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
-          <Swords size={13} className="text-emerald-400" /> {t('balanceTeams')}
+          <Swords size={13} className="text-emerald-400" /> {tr('Skill-balanced teams')}
         </p>
         <button
           onClick={async () => {
@@ -438,7 +427,7 @@ export function TeamsBalance({ match }) {
           }}
           className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] font-bold text-emerald-300"
         >
-          {balance ? 'Re-balance' : 'Balance'}
+          {balance ? tr("Re-balance") : tr("Balance")}
         </button>
       </div>
       {balance ? (
@@ -452,15 +441,13 @@ export function TeamsBalance({ match }) {
                 {label} · {side.rating}
               </p>
               <p className="mt-1 text-[10px] leading-relaxed text-white/55">
-                {nameFor(side.playerIds).join(', ') || 'Empty'}
+                {nameFor(side.playerIds).join(', ') || tr("Empty")}
               </p>
             </div>
           ))}
         </div>
       ) : (
-        <p className="mt-1.5 text-[9.5px] leading-relaxed text-white/40">
-          Splits the confirmed squad into two fair sides using skill ratings, keeping a keeper on each side.
-        </p>
+        <p className="mt-1.5 text-[9.5px] leading-relaxed text-white/40">{' '}{tr("Splits the confirmed squad into two fair sides using skill ratings, keeping a keeper on each side.")}{' '}</p>
       )}
     </div>
   )
@@ -503,20 +490,17 @@ export function MatchOps({ match }) {
       {isHost && (
         <div className={card}>
           <p className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
-            <Megaphone size={13} className="text-emerald-400" /> {t('needSub')}
+            <Megaphone size={13} className="text-emerald-400" /> {tr('Last-minute sub')}
           </p>
           {openSub ? (
             <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-amber-400/25 bg-amber-500/10 p-2">
-              <p className="min-w-0 text-[10.5px] text-amber-100">
-                Looking for {openSub.position || 'a player'}
+              <p className="min-w-0 text-[10.5px] text-amber-100">{' '}{tr("Looking for")}{' '}{openSub.position || tr("a player")}
                 {openSub.note ? ` · ${openSub.note}` : ''}
               </p>
               <button
                 onClick={() => app.cancelSub(openSub.id)}
                 className="shrink-0 rounded-md bg-white/10 px-2 py-1 text-[9px] font-bold text-white/70"
-              >
-                Cancel
-              </button>
+              >{' '}{tr("Cancel")}{' '}</button>
             </div>
           ) : (
             <div className="mt-2 space-y-2">
@@ -531,7 +515,7 @@ export function MatchOps({ match }) {
                 <input
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
-                  placeholder="Optional note (e.g. 7pm, bring bibs)"
+                  placeholder={tr("Optional note (e.g. 7pm, bring bibs)")}
                   className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10.5px] text-white placeholder:text-white/30"
                 />
                 <button
@@ -545,9 +529,7 @@ export function MatchOps({ match }) {
                     }
                   }}
                   className="shrink-0 rounded-xl bg-amber-400 px-3 py-1.5 text-[10px] font-bold text-[#1a1002]"
-                >
-                  Ask
-                </button>
+                >{' '}{tr("Ask")}{' '}</button>
               </div>
             </div>
           )}
@@ -557,13 +539,13 @@ export function MatchOps({ match }) {
       <div className={card}>
         <div className="flex items-center justify-between">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
-            <Trophy size={13} className="text-emerald-400" /> {t('resultStats')}
+            <Trophy size={13} className="text-emerald-400" /> {tr('Result & stats')}
           </p>
           <button
             onClick={() => setResultOpen(true)}
             className="rounded-lg bg-emerald-500/20 px-2.5 py-1.5 text-[10px] font-bold text-emerald-300"
           >
-            {result ? 'Edit result' : 'Submit result'}
+            {result ? tr("Edit result") : tr("Submit result")}
           </button>
         </div>
         {showResult ? (
@@ -572,8 +554,8 @@ export function MatchOps({ match }) {
               <p className="font-display text-[18px] font-bold text-white">
                 {result.homeScore}<span className="mx-1 text-white/30">–</span>{result.awayScore}
               </p>
-              <Badge tone={result.confirmed ? 'pitch' : 'amber'}>
-                {result.confirmed ? 'Confirmed' : 'Awaiting confirm'}
+              <Badge tone={result.confirmed ? tr("pitch") : 'amber'}>
+                {result.confirmed ? tr("Confirmed") : tr("Awaiting confirm")}
               </Badge>
             </div>
             {!result.confirmed && result.submittedBy !== app.me.id && (
@@ -587,29 +569,22 @@ export function MatchOps({ match }) {
                   }
                 }}
                 className="mt-2 w-full rounded-lg bg-emerald-500 py-1.5 text-[10.5px] font-bold text-[#04130d]"
-              >
-                Confirm this score
-              </button>
+              >{' '}{tr("Confirm this score")}{' '}</button>
             )}
             {!result.confirmed && result.submittedBy === app.me.id && (
-              <p className="mt-1.5 text-[9.5px] text-white/40">
-                Waiting for another player to confirm before stats are counted.
-              </p>
+              <p className="mt-1.5 text-[9.5px] text-white/40">{' '}{tr("Waiting for another player to confirm before stats are counted.")}{' '}</p>
             )}
           </div>
         ) : (
-          <p className="mt-1.5 text-[9.5px] leading-relaxed text-white/40">
-            Submit the final score and individual goals/assists. Another player confirms it before the
-            leaderboard updates.
-          </p>
+          <p className="mt-1.5 text-[9.5px] leading-relaxed text-white/40">{' '}{tr("Submit the final score and individual goals/assists. Another player confirms it before the leaderboard updates.")}{' '}</p>
         )}
       </div>
 
-      <Modal open={resultOpen} onClose={() => setResultOpen(false)} title="Submit the result">
+      <Modal open={resultOpen} onClose={() => setResultOpen(false)} title={tr("Submit the result")}>
         <div className="space-y-3">
           <div className="flex items-end justify-center gap-3">
             <label className="text-center">
-              <span className="mb-1 block text-[9px] font-bold uppercase tracking-wider text-white/40">Dark</span>
+              <span className="mb-1 block text-[9px] font-bold uppercase tracking-wider text-white/40">{tr("Dark")}</span>
               <input
                 type="number"
                 min="0"
@@ -621,7 +596,7 @@ export function MatchOps({ match }) {
             </label>
             <span className="pb-2 text-white/30">–</span>
             <label className="text-center">
-              <span className="mb-1 block text-[9px] font-bold uppercase tracking-wider text-white/40">White</span>
+              <span className="mb-1 block text-[9px] font-bold uppercase tracking-wider text-white/40">{tr("White")}</span>
               <input
                 type="number"
                 min="0"
@@ -656,13 +631,13 @@ export function MatchOps({ match }) {
                           : 'bg-white/[0.07] text-white/50'
                       }`}
                     >
-                      {row.team === 'home' ? 'Dark' : 'White'}
+                      {row.team === 'home' ? tr("Dark") : tr("White")}
                     </button>
                     <input
                       type="number"
                       min="0"
                       max="20"
-                      aria-label="Goals"
+                      aria-label={tr("Goals")}
                       value={row.goals}
                       onChange={(event) =>
                         setStats((current) => ({
@@ -676,7 +651,7 @@ export function MatchOps({ match }) {
                       type="number"
                       min="0"
                       max="20"
-                      aria-label="Assists"
+                      aria-label={tr("Assists")}
                       value={row.assists}
                       onChange={(event) =>
                         setStats((current) => ({
@@ -705,7 +680,7 @@ export function MatchOps({ match }) {
                 )
               })}
           </div>
-          <p className="text-[9px] text-white/35">Goals · Assists · CS (clean sheet) for each player.</p>
+          <p className="text-[9px] text-white/35">{tr("Goals · Assists · CS (clean sheet) for each player.")}</p>
           <button
             onClick={async () => {
               try {
@@ -721,9 +696,7 @@ export function MatchOps({ match }) {
               }
             }}
             className="w-full rounded-xl bg-emerald-500 py-2.5 text-[12px] font-bold text-[#04130d]"
-          >
-            Submit for confirmation
-          </button>
+          >{' '}{tr("Submit for confirmation")}{' '}</button>
         </div>
       </Modal>
     </>
@@ -744,8 +717,7 @@ export function TeamAvailability({ team }) {
     <div className="mt-2 rounded-xl border border-white/[0.06] bg-black/20 p-2.5">
       <div className="flex items-center justify-between">
         <p className="flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-white/40">
-          <CalendarClock size={11} className="text-emerald-400/80" /> Availability
-        </p>
+          <CalendarClock size={11} className="text-emerald-400/80" />{' '}{tr("Availability")}{' '}</p>
         {!poll && isOwner && (
           <button
             onClick={async () => {
@@ -757,14 +729,12 @@ export function TeamAvailability({ team }) {
               }
             }}
             className="rounded-md bg-emerald-500/15 px-2 py-1 text-[9px] font-bold text-emerald-300"
-          >
-            Open poll
-          </button>
+          >{' '}{tr("Open poll")}{' '}</button>
         )}
       </div>
       {poll ? (
         <>
-          <p className="mt-1 text-[9.5px] text-white/40">Week of {poll.weekStart}</p>
+          <p className="mt-1 text-[9.5px] text-white/40">{tr("Week of")}{' '}{poll.weekStart}</p>
           <div className="mt-1.5 flex items-center gap-1.5">
             {[
               { value: 'in', label: `In (${poll.counts?.in || 0})` },
@@ -792,14 +762,12 @@ export function TeamAvailability({ team }) {
                 }
               }}
               className="mt-2 w-full rounded-lg bg-emerald-500/20 py-1.5 text-[9.5px] font-bold text-emerald-300"
-            >
-              Create the weekly match
-            </button>
+            >{' '}{tr("Create the weekly match")}{' '}</button>
           )}
         </>
       ) : (
         <p className="mt-1 text-[9.5px] text-white/35">
-          {isOwner ? 'Ask the squad who is in this week.' : 'The owner has not opened a poll yet.'}
+          {isOwner ? tr("Ask the squad who is in this week.") : tr("The owner has not opened a poll yet.")}
         </p>
       )}
     </div>
@@ -816,8 +784,8 @@ export function ReferralCard() {
   const link = `${window.location.origin}/?ref=${encodeURIComponent(referral.code)}`
   return (
     <section className="mt-5">
-      <SectionTitle action={<span className="text-[10px] text-white/35">{referral.credits} credit{referral.credits === 1 ? '' : 's'}</span>}>
-        {t('inviteFriends')}
+      <SectionTitle action={<span className="text-[10px] text-white/35">{referral.credits}{' '}{tr("credit")}{referral.credits === 1 ? '' : 's'}</span>}>
+        {tr('Invite friends')}
       </SectionTitle>
       <div className={card}>
         <div className="flex items-center gap-3">
@@ -825,11 +793,11 @@ export function ReferralCard() {
             <UserPlus size={16} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[11.5px] font-semibold text-white">Your code: {referral.code}</p>
+            <p className="text-[11.5px] font-semibold text-white">{tr("Your code:")}{' '}{referral.code}</p>
             <p className="text-[9.5px] text-white/40">
               {referral.invited.length > 0
                 ? `${referral.invited.length} player${referral.invited.length === 1 ? '' : 's'} joined with it`
-                : 'Share it — you earn a credit when a friend joins'}
+                : tr("Share it — you earn a credit when a friend joins")}
             </p>
           </div>
           <button
@@ -843,9 +811,7 @@ export function ReferralCard() {
               }
             }}
             className="shrink-0 rounded-lg bg-emerald-500/20 px-2.5 py-1.5 text-[9.5px] font-bold text-emerald-300"
-          >
-            Share
-          </button>
+          >{' '}{tr("Share")}{' '}</button>
         </div>
         <p className="mt-2 truncate rounded-lg bg-black/30 px-2 py-1.5 text-[9px] text-white/40">{link}</p>
       </div>
@@ -883,19 +849,19 @@ export function NotificationPrefsCard() {
 
   return (
     <section className="mt-5">
-      <SectionTitle>{t('notifications')}</SectionTitle>
+      <SectionTitle>{tr('Notifications')}</SectionTitle>
       <div className={card}>
         <div className="space-y-2.5">
           {PREF_ROWS.map((row) => (
             <div key={row.key} className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[11.5px] font-semibold text-white">{row.label}</p>
-                <p className="text-[9px] text-white/35">{row.note}</p>
+                <p className="text-[11.5px] font-semibold text-white">{tr(row.label)}</p>
+                <p className="text-[9px] text-white/35">{tr(row.note)}</p>
               </div>
               <button
                 role="switch"
                 aria-checked={Boolean(prefs[row.key])}
-                aria-label={row.label}
+                aria-label={tr(row.label)}
                 disabled={saving}
                 onClick={() => update({ [row.key]: !prefs[row.key] })}
                 className={`relative h-5 w-9 shrink-0 rounded-full transition ${
@@ -912,9 +878,7 @@ export function NotificationPrefsCard() {
           ))}
         </div>
         <div className="mt-3 border-t border-white/[0.06] pt-2.5">
-          <p className="mb-1.5 text-[9px] font-bold uppercase tracking-wider text-white/35">
-            Quiet hours (no push)
-          </p>
+          <p className="mb-1.5 text-[9px] font-bold uppercase tracking-wider text-white/35">{' '}{tr("Quiet hours (no push)")}{' '}</p>
           <div className="flex items-center gap-2">
             <select
               value={prefs.quietStart ?? ''}
@@ -923,14 +887,14 @@ export function NotificationPrefsCard() {
               }
               className="flex-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-[10.5px] text-white"
             >
-              <option value="">Off</option>
+              <option value="">{tr("Off")}</option>
               {Array.from({ length: 24 }, (_, hour) => (
                 <option key={hour} value={hour}>
                   {String(hour).padStart(2, '0')}:00
                 </option>
               ))}
             </select>
-            <span className="text-[9px] text-white/35">to</span>
+            <span className="text-[9px] text-white/35">{tr("to")}</span>
             <select
               value={prefs.quietEnd ?? ''}
               onChange={(event) =>
@@ -938,7 +902,7 @@ export function NotificationPrefsCard() {
               }
               className="flex-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-[10.5px] text-white"
             >
-              <option value="">Off</option>
+              <option value="">{tr("Off")}</option>
               {Array.from({ length: 24 }, (_, hour) => (
                 <option key={hour} value={hour}>
                   {String(hour).padStart(2, '0')}:00
@@ -947,9 +911,7 @@ export function NotificationPrefsCard() {
             </select>
           </div>
         </div>
-        <p className="mt-2 text-[9px] leading-relaxed text-white/30">
-          In-app notifications are always kept. Quiet hours only mute push notifications.
-        </p>
+        <p className="mt-2 text-[9px] leading-relaxed text-white/30">{' '}{tr("In-app notifications are always kept. Quiet hours only mute push notifications.")}{' '}</p>
       </div>
     </section>
   )
@@ -974,22 +936,18 @@ export function AdminConsole() {
         className="mt-3 flex w-full items-center justify-between rounded-2xl border border-rose-400/25 bg-rose-500/10 px-3.5 py-3"
       >
         <span className="flex items-center gap-2 text-[11.5px] font-semibold text-rose-200">
-          <ShieldAlert size={14} /> Moderation
-        </span>
+          <ShieldAlert size={14} />{' '}{tr("Moderation")}{' '}</span>
         <span className="text-[10px] font-semibold text-rose-200/70">
-          {openReports.length} report{openReports.length === 1 ? '' : 's'} · {openAppeals.length} appeal
-          {openAppeals.length === 1 ? '' : 's'}
+          {openReports.length}{' '}{tr("report")}{openReports.length === 1 ? '' : 's'} · {openAppeals.length}{' '}{tr("appeal")}{' '}{openAppeals.length === 1 ? '' : 's'}
         </span>
       </button>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Moderation">
+      <Modal open={open} onClose={() => setOpen(false)} title={tr("Moderation")}>
         <div className="space-y-4">
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <p className="text-[9.5px] font-bold uppercase tracking-wider text-white/40">Open reports</p>
-              <label className="flex items-center gap-1 text-[9px] text-white/40">
-                Restrict for
-                <select
+              <p className="text-[9.5px] font-bold uppercase tracking-wider text-white/40">{tr("Open reports")}</p>
+              <label className="flex items-center gap-1 text-[9px] text-white/40">{' '}{tr("Restrict for")}{' '}<select
                   value={days}
                   onChange={(event) => setDays(Number(event.target.value))}
                   className="rounded-md border border-white/10 bg-white/5 px-1 py-0.5 text-[9px] text-white"
@@ -1002,31 +960,26 @@ export function AdminConsole() {
                 </select>
               </label>
             </div>
-            {openReports.length === 0 && <p className="text-[10.5px] text-white/35">Nothing waiting.</p>}
+            {openReports.length === 0 && <p className="text-[10.5px] text-white/35">{tr("Nothing waiting.")}</p>}
             {openReports.map((report) => (
               <div key={report.id} className="mb-1.5 rounded-xl border border-white/[0.07] bg-black/20 p-2.5">
                 <p className="text-[11px] font-semibold text-white">
-                  {report.target} <span className="text-[9px] font-normal text-white/40">reported by {report.reporter}</span>
+                  {report.target} <span className="text-[9px] font-normal text-white/40">{tr("reported by")}{' '}{report.reporter}</span>
                 </p>
-                <p className="mt-0.5 text-[10px] text-white/50">{report.reason || 'No reason given'}</p>
+                <p className="mt-0.5 text-[10px] text-white/50">{report.reason || tr("No reason given")}</p>
                 <div className="mt-1.5 flex gap-1.5">
                   <button
                     onClick={() => app.resolveReport(report.id, { action: 'dismiss' })}
                     className="rounded-md bg-white/[0.07] px-2 py-1 text-[9px] font-bold text-white/60"
-                  >
-                    Dismiss
-                  </button>
+                  >{' '}{tr("Dismiss")}{' '}</button>
                   <button
                     onClick={() => app.resolveReport(report.id, { action: 'warn' })}
                     className="rounded-md bg-amber-500/15 px-2 py-1 text-[9px] font-bold text-amber-200"
-                  >
-                    Warn
-                  </button>
+                  >{' '}{tr("Warn")}{' '}</button>
                   <button
                     onClick={() => app.resolveReport(report.id, { action: 'restrict', days })}
                     className="rounded-md bg-rose-500/15 px-2 py-1 text-[9px] font-bold text-rose-200"
-                  >
-                    Restrict {days}d
+                  >{' '}{tr("Restrict")}{' '}{days}d
                   </button>
                 </div>
               </div>
@@ -1034,8 +987,8 @@ export function AdminConsole() {
           </div>
 
           <div>
-            <p className="mb-1.5 text-[9.5px] font-bold uppercase tracking-wider text-white/40">Appeals</p>
-            {openAppeals.length === 0 && <p className="text-[10.5px] text-white/35">No open appeals.</p>}
+            <p className="mb-1.5 text-[9.5px] font-bold uppercase tracking-wider text-white/40">{tr("Appeals")}</p>
+            {openAppeals.length === 0 && <p className="text-[10.5px] text-white/35">{tr("No open appeals.")}</p>}
             {openAppeals.map((appeal) => (
               <div key={appeal.id} className="mb-1.5 rounded-xl border border-white/[0.07] bg-black/20 p-2.5">
                 <p className="text-[11px] font-semibold text-white">{appeal.player}</p>
@@ -1044,15 +997,11 @@ export function AdminConsole() {
                   <button
                     onClick={() => app.resolveAppeal(appeal.id, true)}
                     className="rounded-md bg-emerald-500/15 px-2 py-1 text-[9px] font-bold text-emerald-300"
-                  >
-                    Grant
-                  </button>
+                  >{' '}{tr("Grant")}{' '}</button>
                   <button
                     onClick={() => app.resolveAppeal(appeal.id, false)}
                     className="rounded-md bg-white/[0.07] px-2 py-1 text-[9px] font-bold text-white/60"
-                  >
-                    Deny
-                  </button>
+                  >{' '}{tr("Deny")}{' '}</button>
                 </div>
               </div>
             ))}
@@ -1060,7 +1009,7 @@ export function AdminConsole() {
 
           {moderation.actions?.length > 0 && (
             <div>
-              <p className="mb-1 text-[9.5px] font-bold uppercase tracking-wider text-white/40">Recent actions</p>
+              <p className="mb-1 text-[9.5px] font-bold uppercase tracking-wider text-white/40">{tr("Recent actions")}</p>
               {moderation.actions.slice(0, 6).map((action) => (
                 <p key={action.id} className="py-0.5 text-[9.5px] text-white/45">
                   {action.player} · {action.action}
@@ -1083,17 +1032,15 @@ export function AppealCard() {
   if (!app.restrictedUntil) return null
   return (
     <section className="mt-5">
-      <SectionTitle>Account restricted</SectionTitle>
+      <SectionTitle>{tr("Account restricted")}</SectionTitle>
       <div className="rounded-2xl border border-rose-400/25 bg-rose-500/10 p-3.5">
-        <p className="text-[10.5px] leading-relaxed text-rose-100/80">
-          You can still browse, but posting and joining are paused until{' '}
-          {new Date(app.restrictedUntil).toLocaleString('en-GB')}. Send one appeal if you think this is wrong.
-        </p>
+        <p className="text-[10.5px] leading-relaxed text-rose-100/80">{' '}{tr("You can still browse, but posting and joining are paused until")}{' '}
+          {new Date(app.restrictedUntil).toLocaleString('en-GB')}{tr(". Send one appeal if you think this is wrong.")}{' '}</p>
         <textarea
           value={text}
           onChange={(event) => setText(event.target.value)}
           rows={3}
-          placeholder="Explain what happened…"
+          placeholder={tr("Explain what happened…")}
           className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-2.5 py-2 text-[11px] text-white placeholder:text-white/30"
         />
         <button
@@ -1111,9 +1058,7 @@ export function AppealCard() {
             }
           }}
           className="mt-2 w-full rounded-xl bg-rose-400/20 py-2 text-[11px] font-bold text-rose-100 disabled:opacity-40"
-        >
-          Send appeal
-        </button>
+        >{' '}{tr("Send appeal")}{' '}</button>
       </div>
     </section>
   )

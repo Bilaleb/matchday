@@ -1,3 +1,5 @@
+import { currentLocale, tr } from './i18n'
+
 const DAY = 86400000
 
 export function startOfToday() {
@@ -19,30 +21,30 @@ export function dayLabel(iso) {
   const target = new Date(d)
   target.setHours(0, 0, 0, 0)
   const diff = Math.round((target - now) / DAY)
-  if (diff === 0) return 'Today'
-  if (diff === 1) return 'Tomorrow'
-  if (diff < 7) return d.toLocaleDateString('en-GB', { weekday: 'short' })
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  if (diff === 0) return tr('Today')
+  if (diff === 1) return tr('Tomorrow')
+  if (diff < 7) return d.toLocaleDateString(currentLocale(), { weekday: 'short' })
+  return d.toLocaleDateString(currentLocale(), { day: 'numeric', month: 'short' })
 }
 
 export function timeLabel(iso) {
-  return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleTimeString(currentLocale(), { hour: '2-digit', minute: '2-digit' })
 }
 
 export function dateLabel(iso) {
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  return new Date(iso).toLocaleDateString(currentLocale(), { day: 'numeric', month: 'short' })
 }
 
 export function kickoffCountdown(iso) {
   const ms = new Date(iso).getTime() - Date.now()
-  if (ms <= 0) return 'Kicking off'
+  if (ms <= 0) return tr('Kicking off')
   const mins = Math.floor(ms / 60000)
   const d = Math.floor(mins / 1440)
   const h = Math.floor((mins % 1440) / 60)
   const m = mins % 60
-  if (d > 0) return `${d}d ${h}h to kickoff`
-  if (h > 0) return `${h}h ${m}m to kickoff`
-  return `${m}m to kickoff`
+  if (d > 0) return `${d}d ${h}h ${tr('to kickoff')}`
+  if (h > 0) return `${h}h ${m}m ${tr('to kickoff')}`
+  return `${m}m ${tr('to kickoff')}`
 }
 
 export function isWeekend(iso) {
@@ -51,15 +53,28 @@ export function isWeekend(iso) {
 }
 
 export function isToday(iso) {
-  return dayLabel(iso) === 'Today'
+  const d = new Date(iso)
+  const now = new Date()
+  return (
+    d.getDate() === now.getDate() &&
+    d.getMonth() === now.getMonth() &&
+    d.getFullYear() === now.getFullYear()
+  )
 }
 
 export function isTomorrow(iso) {
-  return dayLabel(iso) === 'Tomorrow'
+  const d = new Date(iso)
+  const tomorrow = new Date()
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  return (
+    d.getDate() === tomorrow.getDate() &&
+    d.getMonth() === tomorrow.getMonth() &&
+    d.getFullYear() === tomorrow.getFullYear()
+  )
 }
 
 export function nowTime() {
-  return new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  return new Date().toLocaleTimeString(currentLocale(), { hour: '2-digit', minute: '2-digit' })
 }
 
 export function money(value) {

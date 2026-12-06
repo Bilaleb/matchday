@@ -1,6 +1,7 @@
 import { useEffect, useId } from 'react'
 import { avatarGradient, initials } from '../lib/utils'
 import { Check, X } from 'lucide-react'
+import { tr } from '../lib/i18n'
 
 export function Avatar({ player, size = 'md', ring = true, className = '' }) {
   const sizes = {
@@ -96,7 +97,7 @@ export function Modal({ open, onClose, title, children, footer }) {
           <button
             onClick={onClose}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/5 text-white/60 transition hover:bg-white/10 hover:text-white"
-            aria-label="Close dialog"
+            aria-label={tr("Close dialog")}
           >
             <X size={16} />
           </button>

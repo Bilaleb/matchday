@@ -36,13 +36,10 @@ export function Wordmark({ compact = false }) {
     <div className="flex items-center gap-2">
       <Emblem size={compact ? 26 : 30} />
       <div className="leading-none">
-        <p className="font-display text-[19px] font-extrabold tracking-tight text-white">
-          Match<span className="text-emerald-400">day</span>
+        <p className="font-display text-[19px] font-extrabold tracking-tight text-white">{' '}{tr("Match")}<span className="text-emerald-400">{tr("day")}</span>
         </p>
         {!compact && (
-          <p className="mt-0.5 text-[8.5px] font-semibold uppercase tracking-[0.24em] text-white/35">
-            Book · Play · Repeat
-          </p>
+          <p className="mt-0.5 text-[8.5px] font-semibold uppercase tracking-[0.24em] text-white/35">{' '}{tr("Book · Play · Repeat")}{' '}</p>
         )}
       </div>
     </div>

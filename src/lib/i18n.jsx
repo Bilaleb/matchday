@@ -1,97 +1,54 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+import { dictionary } from './translations'
 
 const STORAGE_KEY = 'matchday.language'
+export const LANGUAGES = ['en', 'fr', 'ar']
 
-const translations = {
-  en: {
-    explore: 'Explore',
-    create: 'Create',
-    chats: 'Chats',
-    profile: 'Profile',
-    language: 'Language',
-    enableNotifications: 'Enable notifications',
-    forYou: 'For you',
-    forYouHint: 'Matched to your profile',
-    leaderboard: 'Season leaderboard',
-    venues: 'Pitches for hire',
-    notifications: 'Notifications',
-    inviteFriends: 'Invite friends',
-    availability: 'Availability',
-    needSub: 'Last-minute sub',
-    resultStats: 'Result & stats',
-    balanceTeams: 'Skill-balanced teams',
-    yourMatches: 'Your matches',
-    spotsLeft: 'spots left',
-    openPoll: 'Open poll',
-    weeklyMatch: 'Create the weekly match',
-    claim: 'Claim',
-    requestSlot: 'Request slot',
-    send: 'Send',
-    cancel: 'Cancel',
-    save: 'Save',
-  },
-  fr: {
-    explore: 'Explorer',
-    create: 'Créer',
-    chats: 'Discussions',
-    profile: 'Profil',
-    language: 'Langue',
-    enableNotifications: 'Activer les notifications',
-    forYou: 'Pour vous',
-    forYouHint: 'Selon votre profil',
-    leaderboard: 'Classement de la saison',
-    venues: 'Terrains à louer',
-    notifications: 'Notifications',
-    inviteFriends: 'Invitez vos amis',
-    availability: 'Disponibilités',
-    needSub: 'Remplaçant de dernière minute',
-    resultStats: 'Résultat et statistiques',
-    balanceTeams: 'Équipes équilibrées par niveau',
-    yourMatches: 'Vos matchs',
-    spotsLeft: 'places restantes',
-    openPoll: 'Ouvrir un sondage',
-    weeklyMatch: 'Créer le match hebdomadaire',
-    claim: 'Prendre',
-    requestSlot: 'Demander ce créneau',
-    send: 'Envoyer',
-    cancel: 'Annuler',
-    save: 'Enregistrer',
-  },
-  ar: {
-    explore: 'استكشاف',
-    create: 'إنشاء',
-    chats: 'دردشات',
-    profile: 'الملف',
-    language: 'اللغة',
-    enableNotifications: 'تفعيل الإشعارات',
-    forYou: 'مقترح لك',
-    forYouHint: 'حسب ملفك الشخصي',
-    leaderboard: 'ترتيب الموسم',
-    venues: 'ملاعب للإيجار',
-    notifications: 'الإشعارات',
-    inviteFriends: 'ادعُ أصدقاءك',
-    availability: 'التوفر',
-    needSub: 'بديل في اللحظة الأخيرة',
-    resultStats: 'النتيجة والإحصائيات',
-    balanceTeams: 'فرق متوازنة بالمستوى',
-    yourMatches: 'مبارياتك',
-    spotsLeft: 'أماكن متبقية',
-    openPoll: 'افتح استطلاعًا',
-    weeklyMatch: 'أنشئ مباراة الأسبوع',
-    claim: 'احجز',
-    requestSlot: 'اطلب الموعد',
-    send: 'إرسال',
-    cancel: 'إلغاء',
-    save: 'حفظ',
-  },
+export function normalizeCopy(value) {
+  return String(value ?? '')
+    .replace(/[’‘`]/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+let currentLanguage = 'en'
+try {
+  const saved = localStorage.getItem(STORAGE_KEY)
+  if (LANGUAGES.includes(saved)) currentLanguage = saved
+} catch {
+  /* storage may be unavailable */
+}
+
+/**
+ * Translate a piece of English UI copy. Unknown strings fall back to English,
+ * so new copy never renders blank while a translation is being added.
+ */
+export function translate(text, language = currentLanguage) {
+  if (!text) return text
+  const entry = dictionary[normalizeCopy(text)]
+  if (!entry) return text
+  if (language === 'fr') return entry[0] || text
+  if (language === 'ar') return entry[1] || text
+  return text
+}
+
+// Usable outside React (for example inside event handlers) because the active
+// language is mirrored here by the provider.
+export function tr(text) {
+  return translate(text, currentLanguage)
+}
+
+export function currentLocale() {
+  return currentLanguage === 'ar' ? 'ar-MA' : currentLanguage === 'fr' ? 'fr-MA' : 'en-GB'
 }
 
 const LanguageContext = createContext(null)
 
 export function LanguageProvider({ children }) {
-  const [language, setLanguageState] = useState(() => localStorage.getItem(STORAGE_KEY) || 'en')
+  const [language, setLanguageState] = useState(currentLanguage)
 
   useEffect(() => {
+    currentLanguage = language
     try {
       localStorage.setItem(STORAGE_KEY, language)
     } catch {
@@ -102,13 +59,11 @@ export function LanguageProvider({ children }) {
   }, [language])
 
   const setLanguage = (next) => {
-    if (translations[next]) setLanguageState(next)
+    if (LANGUAGES.includes(next)) setLanguageState(next)
   }
 
-  const t = (key) => translations[language]?.[key] || translations.en?.[key] || key
-
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t, languages: Object.keys(translations) }}>
+    <LanguageContext.Provider value={{ language, setLanguage, t: tr, languages: LANGUAGES }}>
       {children}
     </LanguageContext.Provider>
   )
@@ -116,6 +71,8 @@ export function LanguageProvider({ children }) {
 
 export function useLanguage() {
   const context = useContext(LanguageContext)
-  if (!context) return { language: 'en', setLanguage: () => {}, t: (key) => key, languages: ['en'] }
+  if (!context) {
+    return { language: 'en', setLanguage: () => {}, t: tr, languages: LANGUAGES }
+  }
   return context
 }

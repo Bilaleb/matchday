@@ -28,6 +28,7 @@ import { Avatar, Badge, Modal, Pill, ProgressBar } from '../components/ui'
 import { inviteUrl, shareInvite } from '../lib/share'
 import { mapsLink } from '../lib/geo'
 import { dayLabel, kickoffCountdown, money, timeLabel } from '../lib/utils'
+import { tr } from '../lib/i18n'
 
 const QUICK_STATUSES = ['On my way', 'Bringing bibs', '5 mins late']
 const ROLES = ['GK', 'DEF', 'MID', 'FWD']
@@ -94,8 +95,7 @@ function MiniPitch({ entries, maxPlayers, onSlotClick }) {
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/40" />
 
       <div className="absolute left-3 top-3 rounded-md bg-black/35 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-widest text-white/60 backdrop-blur">
-        {maxPlayers} max
-      </div>
+        {maxPlayers}{' '}{tr("max")}{' '}</div>
 
       {markers.map((marker, index) =>
         marker.entry ? (
@@ -151,9 +151,8 @@ function JerseyPoll({ match }) {
     <div className="glass rounded-2xl p-3.5">
       <div className="flex items-center justify-between">
         <p className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
-          <Shirt size={13} className="text-emerald-400" /> Jersey colour poll
-        </p>
-        <span className="text-[9.5px] text-white/40">{poll.dark + poll.white} votes</span>
+          <Shirt size={13} className="text-emerald-400" />{' '}{tr("Jersey colour poll")}{' '}</p>
+        <span className="text-[9.5px] text-white/40">{poll.dark + poll.white}{' '}{tr("votes")}</span>
       </div>
       <div className="mt-2.5 grid grid-cols-2 gap-2">
         <button
@@ -166,16 +165,14 @@ function JerseyPoll({ match }) {
         >
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
-              <span className="h-4 w-4 rounded-full border border-white/30 bg-[#10151f]" />
-              Dark shirts
-            </span>
+              <span className="h-4 w-4 rounded-full border border-white/30 bg-[#10151f]" />{' '}{tr("Dark shirts")}{' '}</span>
             {poll.mine === 'dark' && <Check size={12} className="text-emerald-400" />}
           </div>
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-black/40">
             <div className="h-full rounded-full bg-slate-300/80" style={{ width: `${darkPct}%` }} />
           </div>
           <p className="mt-1 text-[9.5px] text-white/45">
-            {poll.dark} votes · {darkPct}%
+            {poll.dark}{' '}{tr("votes ·")}{' '}{darkPct}%
           </p>
         </button>
         <button
@@ -188,16 +185,14 @@ function JerseyPoll({ match }) {
         >
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
-              <span className="h-4 w-4 rounded-full border border-white/60 bg-white/90" />
-              White shirts
-            </span>
+              <span className="h-4 w-4 rounded-full border border-white/60 bg-white/90" />{' '}{tr("White shirts")}{' '}</span>
             {poll.mine === 'white' && <Check size={12} className="text-emerald-400" />}
           </div>
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-black/40">
             <div className="h-full rounded-full bg-white/85" style={{ width: `${whitePct}%` }} />
           </div>
           <p className="mt-1 text-[9.5px] text-white/45">
-            {poll.white} votes · {whitePct}%
+            {poll.white}{' '}{tr("votes ·")}{' '}{whitePct}%
           </p>
         </button>
       </div>
@@ -265,10 +260,8 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
   if (!match) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-        <p className="font-display text-lg font-semibold text-white">Lobby not found</p>
-        <button onClick={onBack} className="rounded-lg bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-300">
-          Back to explore
-        </button>
+        <p className="font-display text-lg font-semibold text-white">{tr("Lobby not found")}</p>
+        <button onClick={onBack} className="rounded-lg bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-300">{' '}{tr("Back to explore")}{' '}</button>
       </div>
     )
   }
@@ -386,7 +379,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
           <button
             onClick={onBack}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white transition active:bg-white/15"
-            aria-label="Back"
+            aria-label={tr("Back")}
           >
             <ArrowLeft size={17} />
           </button>
@@ -402,7 +395,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
             <button
               onClick={openEdit}
               className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white transition active:bg-white/15"
-              aria-label="Edit match"
+              aria-label={tr("Edit match")}
             >
               <Pencil size={15} />
             </button>
@@ -410,7 +403,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
           <button
             onClick={handleShare}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white transition active:bg-white/15"
-            aria-label="Share invite"
+            aria-label={tr("Share invite")}
           >
             <Share2 size={16} />
           </button>
@@ -440,23 +433,19 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
             rel="noreferrer"
             className="mt-2 flex items-center justify-center gap-1.5 rounded-lg border border-emerald-400/25 bg-emerald-500/10 py-2 text-[10.5px] font-semibold text-emerald-200"
           >
-            <Navigation size={11} /> Open the pitch location in Maps
-          </a>
+            <Navigation size={11} />{' '}{tr("Open the pitch location in Maps")}{' '}</a>
         )}
         {match.venueId && (
           <button
             onClick={() => setVenueOpen(true)}
             className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-400/25 bg-emerald-500/10 py-2 text-[10.5px] font-semibold text-emerald-200"
-          >
-            Venue details & amenities
-          </button>
+          >{' '}{tr("Venue details & amenities")}{' '}</button>
         )}
         <button
           onClick={downloadCalendar}
           className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] py-2 text-[10.5px] font-semibold text-white/70"
         >
-          <Calendar size={11} /> Add match to calendar
-        </button>
+          <Calendar size={11} />{' '}{tr("Add match to calendar")}{' '}</button>
         {joined && match.hostId !== app.me.id && (
           <button
             onClick={() => {
@@ -464,9 +453,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
               onBack()
             }}
             className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-400/25 bg-rose-500/10 py-2 text-[10.5px] font-semibold text-rose-200"
-          >
-            Leave match
-          </button>
+          >{' '}{tr("Leave match")}{' '}</button>
         )}
       </header>
 
@@ -476,8 +463,8 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
             {match.skill}
           </Badge>
           <Badge tone="neutral">{match.format}</Badge>
-          <Badge tone="pitch">{money(match.price)}/player</Badge>
-          {match.fieldPrice > 0 && <Badge tone="neutral">{money(match.fieldPrice)} field</Badge>}
+          <Badge tone="pitch">{money(match.price)}{tr("/player")}</Badge>
+          {match.fieldPrice > 0 && <Badge tone="neutral">{money(match.fieldPrice)}{' '}{tr("field")}</Badge>}
         </div>
         <span className="whitespace-nowrap text-[10px] font-semibold text-emerald-300/90">
           {kickoffCountdown(match.kickoff)}
@@ -489,16 +476,12 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-300">
             <Lock size={20} />
           </div>
-          <p className="mt-3 font-display text-sm font-semibold text-white">Lobby chat is for the squad</p>
-          <p className="mx-auto mt-1 max-w-[240px] text-[11px] leading-relaxed text-white/45">
-            Join the match to see tactics, shirt colours and last-minute updates from confirmed players.
-          </p>
+          <p className="mt-3 font-display text-sm font-semibold text-white">{tr("Lobby chat is for the squad")}</p>
+          <p className="mx-auto mt-1 max-w-[240px] text-[11px] leading-relaxed text-white/45">{' '}{tr("Join the match to see tactics, shirt colours and last-minute updates from confirmed players.")}{' '}</p>
           <button
             onClick={() => handleJoin()}
             className="mt-4 rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-bold text-[#04130d]"
-          >
-            Take a spot
-          </button>
+          >{' '}{tr("Take a spot")}{' '}</button>
         </div>
       ) : (
         <div className="anim-fade-in space-y-3">
@@ -508,9 +491,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
 
           {match.hostId === app.me.id && (
             <div className="glass rounded-2xl p-3.5">
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">
-                Mark no-shows
-              </p>
+              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">{' '}{tr("Mark no-shows")}{' '}</p>
               <div className="space-y-1.5">
                 {entries
                   .filter((entry) => entry.playerId !== app.me.id)
@@ -520,9 +501,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
                       <button
                         onClick={() => app.markNoShow(match.id, entry.playerId)}
                         className="rounded-lg border border-rose-400/25 bg-rose-500/10 px-2.5 py-1 text-[9.5px] font-semibold text-rose-200"
-                      >
-                        No-show
-                      </button>
+                      >{' '}{tr("No-show")}{' '}</button>
                     </div>
                   ))}
               </div>
@@ -533,25 +512,19 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
 
           {joined && (
             <div className="glass rounded-2xl p-3.5">
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">
-                Attendance verification
-              </p>
+              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">{' '}{tr("Attendance verification")}{' '}</p>
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={() => app.confirmAttendance(match.id)}
                   className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] font-bold text-emerald-300"
-                >
-                  Confirm I attended
-                </button>
+                >{' '}{tr("Confirm I attended")}{' '}</button>
                 <button
                   onClick={() => {
                     const reason = window.prompt('Why are you disputing?')
                     if (reason !== null) app.disputeAttendance(match.id, reason)
                   }}
                   className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-1.5 text-[10px] font-bold text-amber-200"
-                >
-                  Dispute no-show
-                </button>
+                >{' '}{tr("Dispute no-show")}{' '}</button>
               </div>
               {match.hostId === app.me.id && (
                 <div className="mt-2.5 space-y-1.5">
@@ -563,9 +536,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
                         <button
                           onClick={() => app.hostCheckIn(match.id, entry.playerId)}
                           className="rounded-lg border border-sky-400/25 bg-sky-500/10 px-2.5 py-1 text-[9.5px] font-semibold text-sky-200"
-                        >
-                          Check in
-                        </button>
+                        >{' '}{tr("Check in")}{' '}</button>
                       </div>
                     ))}
                 </div>
@@ -579,8 +550,8 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
                 onClick={() => setFeedbackOpen((value) => !value)}
                 className="flex w-full items-center justify-between text-[10px] font-bold uppercase tracking-[0.16em] text-white/40"
               >
-                <span>Rate teammates</span>
-                <span>{feedbackOpen ? 'Hide' : 'Show'}</span>
+                <span>{tr("Rate teammates")}</span>
+                <span>{feedbackOpen ? tr("Hide") : tr("Show")}</span>
               </button>
               {feedbackOpen && (
                 <div className="mt-2.5 space-y-2.5">
@@ -635,7 +606,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
                   <div className={`max-w-[76%] ${mine ? 'items-end text-right' : ''}`}>
                     <div className={`flex items-baseline gap-1.5 ${mine ? 'justify-end' : ''}`}>
                       <span className="text-[10px] font-semibold text-white/75">
-                        {mine ? 'You' : author?.name.split(' ')[0]}
+                        {mine ? tr("You") : author?.name.split(' ')[0]}
                       </span>
                       <span className="text-[8.5px] text-white/30">{message.t}</span>
                     </div>
@@ -653,9 +624,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
                       <button
                         onClick={() => app.deleteLobbyMessage(match.id, message.id)}
                         className="mt-1 text-[9px] text-rose-300/70 hover:text-rose-300"
-                      >
-                        delete
-                      </button>
+                      >{' '}{tr("delete")}{' '}</button>
                     )}
                   </div>
                 </div>
@@ -672,7 +641,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
                   onClick={() => handleSend(status, true)}
                   className="shrink-0 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-200"
                 >
-                  {status}
+                  {tr(status)}
                 </button>
               ))}
             </div>
@@ -686,14 +655,14 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
               <input
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
-                placeholder="Message the squad..."
+                placeholder={tr("Message the squad...")}
                 className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2.5 text-[12px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
               />
               <button
                 type="submit"
                 className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500 text-[#04130d] disabled:opacity-40"
                 disabled={!draft.trim()}
-                aria-label="Send message"
+                aria-label={tr("Send message")}
               >
                 <Send size={15} />
               </button>
@@ -702,32 +671,29 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
         </div>
       )}
 
-      <Modal open={venueOpen} onClose={() => setVenueOpen(false)} title={venue?.name || 'Venue'}>
+      <Modal open={venueOpen} onClose={() => setVenueOpen(false)} title={venue?.name || tr("Venue")}>
         {venue ? (
           <div className="space-y-3">
             <p className="text-[11px] text-white/60">{venue.neighborhood}, {venue.city}</p>
             <div className="space-y-1 rounded-xl border border-white/[0.07] bg-black/20 p-2.5 text-[10.5px] text-white/60">
               {venue.pricePerHour != null && (
-                <p>
-                  Price: <span className="font-semibold text-emerald-300">{venue.pricePerHour} MAD/hour</span>
+                <p>{' '}{tr("Price:")}{' '}<span className="font-semibold text-emerald-300">{venue.pricePerHour}{' '}{tr("MAD/hour")}</span>
                 </p>
               )}
               {venue.phone && (
-                <p>
-                  Phone:{' '}
+                <p>{' '}{tr("Phone:")}{' '}
                   <a href={`tel:${venue.phone}`} className="font-semibold text-emerald-300">
                     {venue.phone}
                   </a>
                 </p>
               )}
-              <p>
-                Open {String(venue.openHour ?? 8).padStart(2, '0')}:00 –{' '}
+              <p>{' '}{tr("Open")}{' '}{String(venue.openHour ?? 8).padStart(2, '0')}:00 –{' '}
                 {String(venue.closeHour ?? 23).padStart(2, '0')}:00
               </p>
             </div>
             {venue.amenities?.length > 0 && (
               <div>
-                <p className="mb-1 text-[9.5px] font-bold uppercase tracking-wider text-white/40">Amenities</p>
+                <p className="mb-1 text-[9.5px] font-bold uppercase tracking-wider text-white/40">{tr("Amenities")}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {venue.amenities.map((a) => (
                     <span key={a} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/70">{a}</span>
@@ -736,30 +702,28 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
               </div>
             )}
             {venue.availability && (
-              <p className="text-[11px] text-white/60">Availability: {venue.availability}</p>
+              <p className="text-[11px] text-white/60">{tr("Availability:")}{' '}{venue.availability}</p>
             )}
             {venue.lat != null && venue.lng != null && (
-              <a href={mapsLink(venue.lat, venue.lng)} target="_blank" rel="noreferrer" className="block text-[11px] font-semibold text-emerald-400">Open in Maps</a>
+              <a href={mapsLink(venue.lat, venue.lng)} target="_blank" rel="noreferrer" className="block text-[11px] font-semibold text-emerald-400">{tr("Open in Maps")}</a>
             )}
           </div>
         ) : (
-          <p className="text-[11px] text-white/40">Loading…</p>
+          <p className="text-[11px] text-white/40">{tr("Loading…")}</p>
         )}
       </Modal>
 
       <Modal
         open={editOpen}
         onClose={() => setEditOpen(false)}
-        title="Edit this lobby"
+        title={tr("Edit this lobby")}
         footer={
           <div className="space-y-2">
             <button
               type="submit"
               form="edit-match-form"
               className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3.5 text-[13px] font-bold text-[#04130d]"
-            >
-              Save changes
-            </button>
+            >{' '}{tr("Save changes")}{' '}</button>
             <button
               type="button"
               onClick={async () => {
@@ -775,17 +739,14 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
               }}
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 py-3 text-[12px] font-bold text-rose-200"
             >
-              <Trash2 size={14} /> Delete match
-            </button>
+              <Trash2 size={14} />{' '}{tr("Delete match")}{' '}</button>
           </div>
         }
       >
         {edit && (
           <form id="edit-match-form" onSubmit={saveEdit} className="space-y-3">
             <label className="block">
-              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-                Pitch / venue
-              </span>
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Pitch / venue")}{' '}</span>
               <input
                 value={edit.venue}
                 onChange={(event) => setEdit({ ...edit, venue: event.target.value })}
@@ -794,9 +755,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-                Neighborhood
-              </span>
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Neighborhood")}{' '}</span>
               <input
                 value={edit.neighborhood}
                 onChange={(event) => setEdit({ ...edit, neighborhood: event.target.value })}
@@ -806,9 +765,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
             </label>
             <div className="grid grid-cols-2 gap-2">
               <label className="block">
-                <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-                  Day
-                </span>
+                <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Day")}{' '}</span>
                 <input
                   type="date"
                   value={edit.date}
@@ -817,9 +774,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-                  Kickoff
-                </span>
+                <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Kickoff")}{' '}</span>
                 <input
                   type="time"
                   value={edit.time}
@@ -829,9 +784,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
               </label>
             </div>
             <div>
-              <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-                Duration
-              </span>
+              <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Duration")}{' '}</span>
               <div className="flex gap-1.5">
                 {[60, 90].map((option) => (
                   <Pill
@@ -839,16 +792,13 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
                     active={edit.duration === option}
                     onClick={() => setEdit({ ...edit, duration: option })}
                   >
-                    {option} min
-                  </Pill>
+                    {option}{' '}{tr("min")}{' '}</Pill>
                 ))}
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <label className="block">
-                <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-                  Field price · MAD
-                </span>
+                <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Field price · MAD")}{' '}</span>
                 <input
                   type="number"
                   min="0"
@@ -865,9 +815,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-                  Per player · MAD
-                </span>
+                <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Per player · MAD")}{' '}</span>
                 <input
                   type="number"
                   min="0"
@@ -878,9 +826,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
               </label>
             </div>
             <div>
-              <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-                Level
-              </span>
+              <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Level")}{' '}</span>
               <div className="flex gap-1.5">
                 {['Casual', 'Balanced', 'Competitive'].map((option) => (
                   <Pill
@@ -893,9 +839,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
                 ))}
               </div>
             </div>
-            <p className="text-[9.5px] leading-relaxed text-white/35">
-              Players already in the squad stay in the lobby. They see the update in chat.
-            </p>
+            <p className="text-[9.5px] leading-relaxed text-white/35">{' '}{tr("Players already in the squad stay in the lobby. They see the update in chat.")}{' '}</p>
           </form>
         )}
       </Modal>
@@ -903,43 +847,34 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
       <Modal
         open={guestOpen}
         onClose={() => setGuestOpen(false)}
-        title="Add a friend without the app"
+        title={tr("Add a friend without the app")}
         footer={
           <button
             type="submit"
             form="guest-spot-form"
             disabled={guestName.trim().length < 2}
             className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3.5 text-[13px] font-bold text-[#04130d] disabled:opacity-50"
-          >
-            Save the spot for free
-          </button>
+          >{' '}{tr("Save the spot for free")}{' '}</button>
         }
       >
         <form id="guest-spot-form" onSubmit={handleAddGuest} className="space-y-3">
           <div className="flex items-start gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.08] p-3">
             <Wallet size={14} className="mt-0.5 shrink-0 text-emerald-300" />
-            <p className="text-[10.5px] leading-relaxed text-white/60">
-              Your guest gets a place in the lineup without paying and without an account.
-              It is free, and every player gets one guest spot in total.
-            </p>
+            <p className="text-[10.5px] leading-relaxed text-white/60">{' '}{tr("Your guest gets a place in the lineup without paying and without an account. It is free, and every player gets one guest spot in total.")}{' '}</p>
           </div>
           <label className="block">
-            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-              Friend&apos;s name
-            </span>
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Friend's name")}{' '}</span>
             <input
               value={guestName}
               onChange={(event) => setGuestName(event.target.value)}
               maxLength={40}
               autoFocus
               className="w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-[12.5px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
-              placeholder="e.g. Youssef"
+              placeholder={tr("e.g. Youssef")}
             />
           </label>
           <div>
-            <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">
-              Position in the starting lineup
-            </span>
+            <span className="mb-1.5 block text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/35">{' '}{tr("Position in the starting lineup")}{' '}</span>
             <div className="flex flex-wrap gap-1.5">
               {ROLES.map((role) => {
                 const taken = !rolesLeft.includes(role)
@@ -956,9 +891,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
                 )
               })}
             </div>
-            <p className="mt-1.5 text-[9.5px] text-white/35">
-              One goalkeeper per lineup — every other place is outfield.
-            </p>
+            <p className="mt-1.5 text-[9.5px] text-white/35">{' '}{tr("One goalkeeper per lineup — every other place is outfield.")}{' '}</p>
           </div>
         </form>
       </Modal>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { MatchCard } from './MatchCard'
+import { tr } from '../lib/i18n'
 
 export function PitchMap({ matches, onOpen, onJoin, joinedIds, squadsFor }) {
   const containerRef = useRef(null)
@@ -60,15 +61,12 @@ export function PitchMap({ matches, onOpen, onJoin, joinedIds, squadsFor }) {
         className="h-[420px] overflow-hidden rounded-2xl border border-white/10 bg-[#0a1220]"
       />
       <p className="mt-2 flex items-center gap-1.5 text-[10px] text-white/40">
-        {matches.length} pitches nearby · tap a pin to select
-      </p>
+        {matches.length}{' '}{tr("pitches nearby · tap a pin to select")}{' '}</p>
 
       {selected && (
         <div className="mt-3">
           <div className="mb-2 flex items-center justify-between px-1">
-            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/40">
-              Selected pitch
-            </p>
+            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/40">{' '}{tr("Selected pitch")}{' '}</p>
             <p className="text-[10px] text-white/40">{selected.neighborhood}</p>
           </div>
           <MatchCard
