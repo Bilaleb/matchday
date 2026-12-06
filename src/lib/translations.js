@@ -524,8 +524,8 @@ export const dictionary = {
   'your last conversations': ['vos dernières conversations', 'آخر محادثاتك'],
   'No messages yet': ['Aucun message pour l’instant', 'لا رسائل بعد'],
   'No chats yet': ['Aucune discussion', 'لا محادثات بعد'],
-  'Find a player above and send them a message.':
-    ['Trouvez un joueur ci-dessus et envoyez-lui un message.', 'ابحث عن لاعب أعلاه وأرسل له رسالة.'],
+  'Find a player and send them a message.':
+    ['Trouvez un joueur et envoyez-lui un message.', 'ابحث عن لاعب وأرسل له رسالة.'],
   'Profile photo': ['Photo de profil', 'صورة الملف'],
   'Change photo': ['Changer la photo', 'تغيير الصورة'],
   'Remove': ['Retirer', 'إزالة'],

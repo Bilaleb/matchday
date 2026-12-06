@@ -49,6 +49,12 @@ try {
     image?.status === 200 && image.headers.get('content-type') === 'image/png',
     `${image?.status} ${image?.headers.get('content-type')}`,
   )
+  const bootstrapPoll = await call('GET', '/api/bootstrap', { cookie: a.cookie })
+  check(
+    'bootstrap never returns avatar blobs',
+    !JSON.stringify(bootstrapPoll.json).includes('data:image/'),
+    'bootstrap payload still contains a data image',
+  )
   const cleared = await call('PATCH', '/api/profile', { cookie: a.cookie, body: { avatar: null } })
   check(
     'profile photo can be removed',

@@ -1,5 +1,4 @@
 import { createClient } from '@libsql/client'
-import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -334,9 +333,14 @@ for (const [column, type] of [
   ['google_id', 'TEXT'],
   ['verified', 'INTEGER'],
   ['avatar', 'TEXT'],
+  ['avatar_version', 'INTEGER'],
 ]) {
   if (!playerColumns.has(column)) await query(`ALTER TABLE players ADD COLUMN ${column} ${type}`)
 }
+// Rows that already have a photo need a version so image URLs stay cacheable.
+await query(
+  'UPDATE players SET avatar_version = 1 WHERE avatar IS NOT NULL AND COALESCE(avatar_version, 0) = 0',
+)
 // Presence tracking for online/offline status.
 if (!playerColumns.has('last_seen_at')) await query('ALTER TABLE players ADD COLUMN last_seen_at TEXT')
 // Matches created before the map picker only have stylised map coordinates.
@@ -441,17 +445,18 @@ async function unreadFor(playerId) {
   return map
 }
 
-// Avatar URLs are versioned by content so the browser can cache them forever.
-function avatarVersion(dataUrl) {
-  return createHash('sha1').update(dataUrl).digest('hex').slice(0, 10)
-}
-
 function isOnline(lastSeenAt) {
   if (!lastSeenAt) return false
   const last = new Date(lastSeenAt).getTime()
   if (Number.isNaN(last)) return false
   return Date.now() - last < 2 * 60 * 1000
 }
+
+// Everything mapPlayer needs. Avatar blobs are intentionally excluded: they are
+// only read by the image route, never by the polling player list.
+const PLAYER_FIELDS = `id, username, name, position, foot, matches_played, mvps, reliability,
+  verified, neighborhood, since, bio, email, last_seen_at, password_hash,
+  skill_rating, attendance_rating, preferred_positions, avatar_version`
 
 function mapPlayer(row) {
   return {
@@ -473,7 +478,12 @@ function mapPlayer(row) {
     verified: Boolean(row.verified),
     online: isOnline(row.last_seen_at),
     lastSeenAt: row.last_seen_at || null,
-    avatarUrl: row.avatar ? `/api/players/${row.id}/avatar?v=${avatarVersion(row.avatar)}` : null,
+    // The version column changes on upload, so URLs stay cacheable without
+    // reading the photo itself in every bootstrap.
+    avatarUrl:
+      Number(row.avatar_version) > 0
+        ? `/api/players/${row.id}/avatar?v=${row.avatar_version}`
+        : null,
     hasPassword: Boolean(row.password_hash),
     // Accounts created through Google pick a username, position and
     // neighbourhood on the first screen after signing in.
@@ -562,12 +572,12 @@ export async function searchUsers(playerId, query = '') {
   const blockedIds = blocked.map((b) => b.blocked_id)
   const rows = q
     ? await all(
-        'SELECT * FROM players WHERE id != ? AND (lower(name) LIKE ? OR lower(username) LIKE ?) ORDER BY name ASC LIMIT 30',
+        `SELECT ${PLAYER_FIELDS} FROM players WHERE id != ? AND (lower(name) LIKE ? OR lower(username) LIKE ?) ORDER BY name ASC LIMIT 30`,
         playerId,
         `%${q}%`,
         `%${q}%`,
       )
-    : await all('SELECT * FROM players WHERE id != ? ORDER BY name ASC LIMIT 30', playerId)
+    : await all(`SELECT ${PLAYER_FIELDS} FROM players WHERE id != ? ORDER BY name ASC LIMIT 30`, playerId)
   return rows.filter((r) => !blockedIds.includes(r.id)).map(mapPlayer)
 }
 
@@ -621,10 +631,10 @@ export async function declineInvite(playerId, inviteId) {
 export async function bootstrap(playerId) {
   await pruneExpiredMatches()
   await touchLastSeen(playerId)
-  const meRow = await get('SELECT * FROM players WHERE id = ?', playerId)
+  const meRow = await get(`SELECT ${PLAYER_FIELDS} FROM players WHERE id = ?`, playerId)
   if (!meRow) return null
 
-  const players = (await all('SELECT * FROM players')).map(mapPlayer)
+  const players = (await all(`SELECT ${PLAYER_FIELDS} FROM players`)).map(mapPlayer)
   const unread = await unreadFor(playerId)
 
   const squadByMatch = group(await all('SELECT * FROM squad'), 'match_id')
@@ -842,7 +852,7 @@ async function requireMember(matchId, playerId) {
 }
 
 export async function createMatch(playerId, input) {
-  const me = await get('SELECT * FROM players WHERE id = ?', playerId)
+  const me = await get(`SELECT ${PLAYER_FIELDS} FROM players WHERE id = ?`, playerId)
   const venue = String(input.venue || '').trim()
   const neighborhood = String(input.neighborhood || '').trim()
   const kickoff = new Date(input.kickoff)
@@ -1166,7 +1176,7 @@ export async function joinMatch(playerId, matchId, role) {
   const { n } = await get('SELECT COUNT(*) AS n FROM squad WHERE match_id = ?', matchId)
   if (n >= match.max_players) throw new HttpError(409, 'This match is already full')
 
-  const me = await get('SELECT * FROM players WHERE id = ?', playerId)
+  const me = await get(`SELECT ${PLAYER_FIELDS} FROM players WHERE id = ?`, playerId)
   const chosenRole = ['GK', 'DEF', 'MID', 'FWD'].includes(role) ? role : me.position
   if (chosenRole === 'GK') {
     const keeper = await get("SELECT 1 AS ok FROM squad WHERE match_id = ? AND role = 'GK'", matchId)
@@ -1207,7 +1217,7 @@ export async function addGuestSpot(playerId, matchId, input = {}) {
   const { n } = await get('SELECT COUNT(*) AS n FROM squad WHERE match_id = ?', matchId)
   if (n >= match.max_players) throw new HttpError(409, 'This match is already full')
 
-  const me = await get('SELECT * FROM players WHERE id = ?', playerId)
+  const me = await get(`SELECT ${PLAYER_FIELDS} FROM players WHERE id = ?`, playerId)
   const role = ['GK', 'DEF', 'MID', 'FWD'].includes(input.role) ? input.role : 'MID'
   // There is exactly one goalkeeper place in a lineup.
   if (role === 'GK') {

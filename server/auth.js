@@ -528,7 +528,12 @@ export async function confirmEmailChange(playerId, { code } = {}) {
 }
 
 export async function updateProfile(playerId, input = {}) {
-  const row = await get('SELECT * FROM players WHERE id = ?', playerId)
+  // Never load the photo blob for a profile save; the version column tells the
+  // client when to refetch the cached image.
+  const row = await get(
+    'SELECT id, username, name, neighborhood, bio, position, foot, preferred_positions, skill_rating FROM players WHERE id = ?',
+    playerId,
+  )
   if (!row) throw new HttpError(404, 'Player not found')
 
   // Google accounts start without a username; the first-run screen asks for one.
@@ -571,7 +576,8 @@ export async function updateProfile(playerId, input = {}) {
 
   // Profile photos arrive as a small, client-cropped data URL. Keeping them in
   // the row means no extra bucket, and the API serves them as cached images.
-  let avatar = row.avatar
+  // `undefined` leaves the photo untouched; null clears it.
+  let avatar
   if (input.avatar !== undefined) {
     if (input.avatar === null || input.avatar === '') {
       avatar = null
@@ -585,8 +591,24 @@ export async function updateProfile(playerId, input = {}) {
     }
   }
 
-  await run(
-    'UPDATE players SET name = ?, position = ?, foot = ?, neighborhood = ?, bio = ?, username = ?, preferred_positions = ?, skill_rating = ?, avatar = ? WHERE id = ?',
-    name, position, foot, neighborhood, bio, username, preferredPositions, skillRating, avatar, playerId,
-  )
+  const fields =
+    'name = ?, position = ?, foot = ?, neighborhood = ?, bio = ?, username = ?, preferred_positions = ?, skill_rating = ?'
+  const values = [name, position, foot, neighborhood, bio, username, preferredPositions, skillRating]
+
+  if (avatar === undefined) {
+    await run(`UPDATE players SET ${fields} WHERE id = ?`, ...values, playerId)
+  } else if (avatar === null) {
+    await run(
+      `UPDATE players SET ${fields}, avatar = NULL, avatar_version = 0 WHERE id = ?`,
+      ...values,
+      playerId,
+    )
+  } else {
+    await run(
+      `UPDATE players SET ${fields}, avatar = ?, avatar_version = COALESCE(avatar_version, 0) + 1 WHERE id = ?`,
+      ...values,
+      avatar,
+      playerId,
+    )
+  }
 }

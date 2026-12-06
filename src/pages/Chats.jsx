@@ -1,10 +1,10 @@
-import { ArrowLeft, Flag, Hash, ChevronRight, MessageCircle, Radio, Send, Users, Search, UserPlus, Check, X, Star } from 'lucide-react'
+import { ArrowLeft, Flag, Hash, MessageCircle, Send, Search, UserPlus, Check, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../store/AppStore'
-import { Avatar, Badge, EmptyState } from '../components/ui'
+import { Avatar, EmptyState } from '../components/ui'
 import { PlayerProfileModal } from '../components/PlayerProfile'
 import { VerifiedBadge } from '../components/VerifiedBadge'
-import { dateLabel, dayLabel, kickoffCountdown, nowTime, timeLabel } from '../lib/utils'
+import { dateLabel } from '../lib/utils'
 import { tr } from '../lib/i18n'
 
 // Small presence dot shared by every avatar in the chat screens.
@@ -68,10 +68,7 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
         preview: last?.text || tr('Lobby chat opened — say hello'),
       }
     }),
-  ]
-    .filter((chat) => chat.last)
-    .sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0))
-    .slice(0, 6)
+  ].sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0))
 
   return (
     <div className="pb-6">
@@ -86,7 +83,7 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
         <p className="mt-1 text-[11px] text-white/45">{' '}{tr("Squad talk, subs and side-pitch gossip in one place.")}{' '}</p>
       </header>
 
-      {recentChats.length > 0 && (
+      {recentChats.length > 0 ? (
         <section className="mb-5">
           <div className="mb-2 flex items-center justify-between px-1">
             <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">
@@ -131,6 +128,14 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
             ))}
           </div>
         </section>
+      ) : (
+        <div className="mb-5">
+          <EmptyState
+            icon={<MessageCircle size={18} />}
+            title={tr("No chats yet")}
+            body={tr("Find a player and send them a message.")}
+          />
+        </div>
       )}
 
       <section className="mb-5">
@@ -270,63 +275,6 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
 
       <section className="mb-5">
         <div className="mb-2 flex items-center justify-between px-1">
-          <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">{' '}{tr("Match lobbies")}{' '}</h2>
-          <span className="text-[10px] text-emerald-400/80">{myLobbies.length}{' '}{tr("active")}</span>
-        </div>
-        <div className="space-y-2">
-          {myLobbies.length === 0 && (
-            <EmptyState
-              icon={<Users size={18} />}
-              title={tr("No lobbies yet")}
-              body="Join a match from Explore and its group chat will show up here."
-            />
-          )}
-          {myLobbies.map((match) => {
-            const last = lastMessage(match.messages)
-            const author = last?.authorId ? app.playerById(last.authorId) : null
-            return (
-              <button
-                key={match.id}
-                onClick={() => onOpenLobby(match.id)}
-                className="glass flex w-full items-center gap-3 rounded-2xl p-3 text-left transition active:scale-[0.995]"
-              >
-                <div className="relative grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-500/15 font-display text-[11px] font-bold text-emerald-300">
-                  {match.format}
-                  <span className="absolute -bottom-1 -right-1 rounded-full border border-[#0B0F19] bg-[#0B0F19] px-1 text-[7.5px] font-bold text-white/70">
-                    {match.squad.length}/{match.maxPlayers}
-                  </span>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-[12.5px] font-semibold text-white">{match.venue}</p>
-                    {match.unread > 0 && (
-                      <span className="grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-[#1a1002]">
-                        {match.unread}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 truncate text-[10.5px] text-white/45">
-                    {last
-                      ? `${last.system ? '' : `${author?.name.split(' ')[0] || 'You'}: `}${last.text}`
-                      : tr("Lobby chat opened — say hello")}
-                  </p>
-                  <p className="mt-1 flex items-center gap-1.5 text-[9px] font-medium text-emerald-300/80">
-                    <Radio size={8} /> {kickoffCountdown(match.kickoff)}
-                    <span className="text-white/25">·</span>
-                    <span className="text-white/35">
-                      {dayLabel(match.kickoff)} {timeLabel(match.kickoff)}
-                    </span>
-                  </p>
-                </div>
-                <ChevronRight size={14} className="shrink-0 text-white/25" />
-              </button>
-            )
-          })}
-        </div>
-      </section>
-
-      <section className="mb-5">
-        <div className="mb-2 flex items-center justify-between px-1">
           <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">{' '}{tr("Locker room channels")}{' '}</h2>
           <span className="text-[10px] text-white/30">{app.channels.length}{' '}{tr("channels")}</span>
         </div>
@@ -357,70 +305,6 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
                   {(channel.members / 1000).toFixed(1)}k
                 </span>
               </button>
-            )
-          })}
-        </div>
-      </section>
-
-      <section>
-        <div className="mb-2 flex items-center justify-between px-1">
-          <h2 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">{' '}{tr("Direct messages")}{' '}</h2>
-          <Badge tone="pitch">{tr("Recruit ringers")}</Badge>
-        </div>
-        <div className="space-y-2">
-          {app.dms.length === 0 && (
-            <EmptyState
-              icon={<MessageCircle size={18} />}
-              title={tr("No chats yet")}
-              body={tr("Find a player above and send them a message.")}
-            />
-          )}
-          {app.dms.map((dm) => {
-            const player = app.playerById(dm.playerId)
-            const last = lastMessage(dm.messages)
-            return (
-              <div
-                key={dm.id}
-                className="glass flex w-full items-center gap-3 rounded-2xl p-3"
-              >
-                <button
-                  onClick={() => setProfileId(player?.id)}
-                  className="relative shrink-0"
-                  aria-label={tr("View profile")}
-                >
-                  <Avatar player={player} size="sm" />
-                  <PresenceDot online={player?.online} />
-                </button>
-                <button
-                  onClick={() => onOpenDm(player.id)}
-                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1 text-[12.5px] font-semibold text-white">
-                      <span className="truncate">{player?.name}</span>
-                      {player?.verified && <VerifiedBadge size={13} />}
-                    </span>
-                    <span className="mt-0.5 block truncate text-[10.5px] text-white/45">
-                      {last?.authorId === app.me.id ? `${tr('You')}: ` : ''}
-                      {last?.text}
-                    </span>
-                    <span
-                      className={`mt-0.5 block text-[9px] ${
-                        player?.online ? 'text-emerald-300/80' : 'text-white/30'
-                      }`}
-                    >
-                      {player?.online ? tr('Online') : tr('Offline')}
-                    </span>
-                  </span>
-                  {dm.unread > 0 ? (
-                    <span className="grid h-4 min-w-4 place-items-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-[#1a1002]">
-                      {dm.unread}
-                    </span>
-                  ) : (
-                    <span className="shrink-0 text-[9px] text-white/25">{last?.t}</span>
-                  )}
-                </button>
-              </div>
             )
           })}
         </div>
