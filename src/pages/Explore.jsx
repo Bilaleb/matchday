@@ -63,13 +63,25 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
   const [userLocation, setUserLocation] = useState(null)
   const [maxDistance, setMaxDistance] = useState(10)
 
-  const requestLocation = () => {
-    if (!navigator.geolocation) return
-    navigator.geolocation.getCurrentPosition(
-      (pos) => setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => setUserLocation(null),
-    )
-  }
+  const requestLocation = () =>
+    new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        resolve(null)
+        return
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const location = { lat: pos.coords.latitude, lng: pos.coords.longitude }
+          setUserLocation(location)
+          resolve(location)
+        },
+        () => {
+          setUserLocation(null)
+          resolve(null)
+        },
+        { timeout: 8000 },
+      )
+    })
 
   const unreadNotifications = app.notifications.filter((n) => n.unread).length
 
@@ -121,7 +133,7 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
       }
       return true
     })
-  }, [cityMatches, format, day, skill, neighborhoodQuery, maxPrice, timeOfDay])
+  }, [cityMatches, format, day, skill, neighborhoodQuery, maxPrice, timeOfDay, positionNeeded, nearMe, userLocation, maxDistance])
 
   const joinedIds = app.matches
     .filter((m) => m.squad.some((s) => s.playerId === app.me.id))
@@ -145,6 +157,12 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
     setFormat('All')
     setDay('All')
     setSkill('All')
+    setNeighborhoodQuery('')
+    setMaxPrice('')
+    setTimeOfDay('any')
+    setPositionNeeded('All')
+    setNearMe(false)
+    setMaxDistance(10)
   }
 
   const handleJoin = (id) => {
@@ -167,7 +185,7 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
             <select
               value={language}
               onChange={(event) => setLanguage(event.target.value)}
-              className="h-9 rounded-full border border-white/10 bg-white/5 px-2 text-[11px] text-white/70"
+              className="h-10 rounded-full border border-white/10 bg-white/5 px-2 text-[11px] text-white/70"
               aria-label="Language"
             >
               {languages.map((code) => (
@@ -176,21 +194,21 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
             </select>
             <button
               onClick={() => setUserSearchOpen(true)}
-              className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70 transition hover:bg-white/10"
+              className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70 transition hover:bg-white/10"
               aria-label="Find players"
             >
               <Search size={16} />
             </button>
             <button
               onClick={() => setRulesOpen(true)}
-              className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70 transition hover:bg-white/10"
+              className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70 transition hover:bg-white/10"
               aria-label="Community rules"
             >
               <Shield size={16} />
             </button>
             <button
               onClick={openNotifications}
-              className="relative grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70 transition hover:bg-white/10"
+              className="relative grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70 transition hover:bg-white/10"
               aria-label="Notifications"
             >
               <Bell size={16} />
@@ -234,10 +252,15 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
         <div className="flex items-center gap-2">
           <button
             onClick={() => setFiltersOpen(true)}
-            className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-emerald-300"
-            aria-label="Open filters"
+            className="relative grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-emerald-300"
+            aria-label={filterCount > 0 ? `Open filters, ${filterCount} active` : 'Open filters'}
           >
             <SlidersHorizontal size={17} />
+            {filterCount > 0 && (
+              <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-emerald-400 px-1 text-[9px] font-bold text-[#04130d] ring-2 ring-[#0B0F19]">
+                {filterCount}
+              </span>
+            )}
           </button>
           <button
             onClick={() => setView(view === 'feed' ? 'map' : 'feed')}
@@ -314,7 +337,21 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
           ))}
         </div>
         <div className="flex gap-2">
-          <Pill active={nearMe} onClick={() => { setNearMe((v) => !v); if (!userLocation) requestLocation() }}>
+          <Pill
+            active={nearMe}
+            onClick={async () => {
+              if (nearMe) {
+                setNearMe(false)
+                return
+              }
+              const location = userLocation || (await requestLocation())
+              if (!location) {
+                app.showToast('Location unavailable — allow access to use Near me')
+                return
+              }
+              setNearMe(true)
+            }}
+          >
             {nearMe ? 'Near me' : 'Use my location'}
           </Pill>
           {nearMe && (
@@ -488,14 +525,16 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
             </div>
           </div>
           <button
-            onClick={() => {
-              setNeighborhoodQuery('')
-              setMaxPrice('')
-              setTimeOfDay('any')
-            }}
-            className="w-full rounded-xl border border-white/10 bg-white/[0.03] py-2 text-[11px] font-semibold text-white/60"
+            onClick={clearFilters}
+            className="w-full rounded-xl border border-white/10 bg-white/[0.03] py-2.5 text-[11px] font-semibold text-white/60 transition hover:bg-white/[0.06]"
           >
-            Reset extra filters
+            Clear all filters
+          </button>
+          <button
+            onClick={() => setFiltersOpen(false)}
+            className="w-full rounded-xl bg-emerald-500/25 py-2.5 text-[11px] font-bold text-emerald-300"
+          >
+            Show {matches.length} match{matches.length === 1 ? '' : 'es'}
           </button>
         </div>
       </Modal>

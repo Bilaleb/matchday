@@ -84,7 +84,11 @@ function Shell() {
         <div className="pointer-events-none absolute bottom-24 -right-16 z-0 h-48 w-48 rounded-full bg-emerald-700/10 blur-[70px]" />
 
         {!online && (
-          <div className="relative z-20 mx-4 mt-2 rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-center text-[11px] font-semibold text-amber-200">
+          <div
+            role="status"
+            aria-live="polite"
+            className="relative z-20 mx-4 mt-2 rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-center text-[11px] font-semibold text-amber-200"
+          >
             You are offline — showing cached data. Changes will sync when you reconnect.
           </div>
         )}

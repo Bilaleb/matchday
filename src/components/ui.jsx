@@ -1,3 +1,4 @@
+import { useEffect, useId } from 'react'
 import { avatarGradient, initials } from '../lib/utils'
 import { Check, X } from 'lucide-react'
 
@@ -67,18 +68,35 @@ export function SectionTitle({ children, action }) {
 }
 
 export function Modal({ open, onClose, title, children, footer }) {
+  const titleId = useId()
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') onClose?.()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose])
+
   if (!open) return null
   return (
     <div className="absolute inset-0 z-50 flex items-end justify-center">
       <div className="absolute inset-0 bg-black/65 backdrop-blur-sm anim-fade-in" onClick={onClose} />
-      <div className="glass-strong anim-slide-up relative z-10 w-full rounded-t-3xl p-5 pb-6">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+        aria-label={title ? undefined : 'Dialog'}
+        className="glass-strong anim-slide-up relative z-10 max-h-[88%] w-full overflow-y-auto overscroll-contain rounded-t-3xl p-5 pb-6 no-scrollbar"
+      >
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20" />
         <div className="mb-4 flex items-start justify-between gap-4">
-          <h3 className="font-display text-lg font-semibold text-white">{title}</h3>
+          <h3 id={titleId} className="font-display text-lg font-semibold text-white">{title}</h3>
           <button
             onClick={onClose}
-            className="grid h-8 w-8 place-items-center rounded-full bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
-            aria-label="Close"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/5 text-white/60 transition hover:bg-white/10 hover:text-white"
+            aria-label="Close dialog"
           >
             <X size={16} />
           </button>
@@ -108,7 +126,11 @@ export function EmptyState({ icon, title, body, action }) {
 export function Toast({ toast }) {
   if (!toast) return null
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-24 z-[60] flex justify-center px-6">
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none absolute inset-x-0 bottom-24 z-[60] flex justify-center px-6"
+    >
       <div className="anim-fade-up flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-4 py-2.5 text-xs font-medium text-emerald-100 backdrop-blur-xl">
         <span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-400/25">
           <Check size={12} />
@@ -124,6 +146,7 @@ export function Pill({ active, children, onClick, className = '', disabled = fal
     <button
       onClick={onClick}
       disabled={disabled}
+      aria-pressed={typeof active === 'boolean' ? active : undefined}
       className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
         active
           ? 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200'
@@ -137,11 +160,12 @@ export function Pill({ active, children, onClick, className = '', disabled = fal
 
 export function Segmented({ options, value, onChange }) {
   return (
-    <div className="flex rounded-xl border border-white/10 bg-white/[0.04] p-1">
+    <div role="group" className="flex rounded-xl border border-white/10 bg-white/[0.04] p-1">
       {options.map((option) => (
         <button
           key={option.value}
           onClick={() => onChange(option.value)}
+          aria-pressed={value === option.value}
           className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
             value === option.value
               ? 'bg-white/10 text-white shadow-sm'

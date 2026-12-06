@@ -108,6 +108,39 @@ export function Profile({ onOpenAccount }) {
   const [teamMembers, setTeamMembers] = useState('')
   const [inviteTeamId, setInviteTeamId] = useState('')
   const [inviteMatchId, setInviteMatchId] = useState('')
+  const [editOpen, setEditOpen] = useState(false)
+  const [editPositions, setEditPositions] = useState([])
+  const [editSkill, setEditSkill] = useState(3)
+  const [savingEdit, setSavingEdit] = useState(false)
+
+  const openEdit = () => {
+    setEditPositions(me.preferredPositions?.length ? me.preferredPositions : [me.position])
+    setEditSkill(me.skillRating ? Number(me.skillRating) : 3)
+    setEditOpen(true)
+  }
+
+  const togglePosition = (pos) => {
+    setEditPositions((current) =>
+      current.includes(pos) ? current.filter((p) => p !== pos) : [...current, pos],
+    )
+  }
+
+  const saveEdit = async () => {
+    if (editPositions.length === 0) {
+      app.showToast('Pick at least one position')
+      return
+    }
+    setSavingEdit(true)
+    try {
+      await app.updateProfile({ preferredPositions: editPositions, skillRating: editSkill })
+      app.showToast('Profile updated')
+      setEditOpen(false)
+    } catch (error) {
+      app.showToast(error.message || 'Could not save profile')
+    } finally {
+      setSavingEdit(false)
+    }
+  }
 
   const loadTeams = () => {
     api.listTeams().then((d) => setTeams(d?.teams || [])).catch(() => {})
@@ -245,7 +278,18 @@ export function Profile({ onOpenAccount }) {
       </div>
 
       <div className="mt-5">
-        <SectionTitle>Player details</SectionTitle>
+        <SectionTitle
+          action={
+            <button
+              onClick={openEdit}
+              className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-emerald-300"
+            >
+              <Pencil size={10} /> Edit
+            </button>
+          }
+        >
+          Player details
+        </SectionTitle>
         <div className="glass divide-y divide-white/[0.06] overflow-hidden rounded-2xl">
           {[
             { icon: MapPin, label: 'Preferred position', value: me.position },
@@ -282,17 +326,20 @@ export function Profile({ onOpenAccount }) {
               className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[12px] text-white placeholder:text-white/30 focus:border-emerald-400/40 focus:outline-none"
             />
             <button
+              disabled={!teamName.trim()}
               onClick={async () => {
                 if (!teamName.trim()) return
                 const ids = teamMembers.split(',').map((s) => s.trim()).filter(Boolean)
-                await app.createTeam?.(teamName.trim(), ids)
-                // fallback direct api
-                try { await api.createTeam(teamName.trim(), ids) } catch {}
+                try {
+                  await app.createTeam(teamName.trim(), ids)
+                } catch (error) {
+                  app.showToast(error.message || 'Could not create team')
+                }
                 setTeamName('')
                 setTeamMembers('')
                 loadTeams()
               }}
-              className="rounded-xl bg-emerald-500/20 px-3 py-2 text-[10px] font-bold text-emerald-300"
+              className="rounded-xl bg-emerald-500/20 px-3 py-2 text-[10px] font-bold text-emerald-300 transition disabled:cursor-not-allowed disabled:opacity-35"
             >
               Create
             </button>
@@ -329,6 +376,57 @@ export function Profile({ onOpenAccount }) {
           {teams.length === 0 && <p className="text-[11px] text-white/40">No teams yet.</p>}
         </div>
       </div>
+
+      <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit player details">
+        <div className="space-y-4">
+          <div>
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-white/40">Preferred positions</p>
+            <div className="grid grid-cols-4 gap-1.5">
+              {['GK', 'DEF', 'MID', 'FWD'].map((pos) => {
+                const active = editPositions.includes(pos)
+                return (
+                  <button
+                    key={pos}
+                    onClick={() => togglePosition(pos)}
+                    aria-pressed={active}
+                    aria-label={`Preferred position ${pos}`}
+                    className={`rounded-xl border py-2 text-[11px] font-bold transition ${
+                      active
+                        ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
+                        : 'border-white/10 bg-white/5 text-white/50'
+                    }`}
+                  >
+                    {pos}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-white/40">Skill rating</p>
+              <span className="text-[12px] font-bold text-emerald-300">{Number(editSkill).toFixed(1)}/5</span>
+            </div>
+            <input
+              type="range"
+              min="1"
+              max="5"
+              step="0.5"
+              value={editSkill}
+              onChange={(e) => setEditSkill(Number(e.target.value))}
+              aria-label="Skill rating out of 5"
+              className="h-6 w-full cursor-pointer accent-emerald-400"
+            />
+          </div>
+          <button
+            onClick={saveEdit}
+            disabled={savingEdit}
+            className="w-full rounded-xl bg-emerald-500/25 py-2.5 text-[12px] font-bold text-emerald-300 disabled:opacity-40"
+          >
+            {savingEdit ? 'Saving…' : 'Save changes'}
+          </button>
+        </div>
+      </Modal>
 
     </div>
   )
