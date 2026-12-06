@@ -1,10 +1,10 @@
-import { ArrowLeft, Flag, Hash, MessageCircle, Send, Search, UserPlus, Check, X } from 'lucide-react'
+import { ArrowLeft, Flag, Hash, MessageCircle, Radio, Send, Search, UserPlus, Check, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../store/AppStore'
 import { Avatar, EmptyState } from '../components/ui'
 import { PlayerProfileModal } from '../components/PlayerProfile'
 import { VerifiedBadge } from '../components/VerifiedBadge'
-import { dateLabel } from '../lib/utils'
+import { dateLabel, dayLabel, kickoffCountdown, timeLabel } from '../lib/utils'
 import { tr } from '../lib/i18n'
 
 // Small presence dot shared by every avatar in the chat screens.
@@ -62,6 +62,7 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
         name: match.venue,
         player: null,
         format: match.format,
+        kickoff: match.kickoff,
         last,
         at: last?.createdAt || null,
         unread: match.unread || 0,
@@ -118,6 +119,15 @@ export function Chats({ onOpenLobby, onOpenChannel, onOpenDm }) {
                     </span>
                   </span>
                   <span className="mt-0.5 block truncate text-[10.5px] text-white/45">{chat.preview}</span>
+                  {chat.type === 'lobby' && (
+                    <span className="mt-1 flex items-center gap-1.5 text-[9px] font-medium text-emerald-300/80">
+                      <Radio size={8} /> {kickoffCountdown(chat.kickoff)}
+                      <span className="text-white/25">·</span>
+                      <span className="text-white/35">
+                        {dayLabel(chat.kickoff)} {timeLabel(chat.kickoff)}
+                      </span>
+                    </span>
+                  )}
                 </span>
                 {chat.unread > 0 && (
                   <span className="grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-[#1a1002]">
