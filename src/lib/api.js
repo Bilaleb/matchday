@@ -128,6 +128,36 @@ export const api = {
   listBlocks: () => request('/blocks'),
   deleteLobbyMessage: (matchId, messageId) =>
     request(`/matches/${encodeURIComponent(matchId)}/messages/${encodeURIComponent(messageId)}/delete`, { method: 'POST', body: {} }),
+  extras: () => request('/extras'),
+  requestSub: (matchId, position, note) =>
+    request(`/matches/${encodeURIComponent(matchId)}/sub-request`, { method: 'POST', body: { position, note } }),
+  claimSub: (subId) =>
+    request(`/subs/${encodeURIComponent(subId)}/claim`, { method: 'POST', body: {} }),
+  cancelSub: (subId) =>
+    request(`/subs/${encodeURIComponent(subId)}/cancel`, { method: 'POST', body: {} }),
+  balanceTeams: (matchId) =>
+    request(`/matches/${encodeURIComponent(matchId)}/balance`, { method: 'POST', body: {} }),
+  submitResult: (matchId, payload) =>
+    request(`/matches/${encodeURIComponent(matchId)}/result`, { method: 'POST', body: payload }),
+  confirmResult: (matchId) =>
+    request(`/matches/${encodeURIComponent(matchId)}/result/confirm`, { method: 'POST', body: {} }),
+  createAvailability: (teamId, weekStart) =>
+    request(`/teams/${encodeURIComponent(teamId)}/availability`, { method: 'POST', body: { weekStart } }),
+  voteAvailability: (pollId, answer) =>
+    request(`/availability/${encodeURIComponent(pollId)}/vote`, { method: 'POST', body: { answer } }),
+  createMatchFromPoll: (pollId, details) =>
+    request(`/availability/${encodeURIComponent(pollId)}/match`, { method: 'POST', body: details }),
+  saveNotificationPrefs: (prefs) =>
+    request('/notification-prefs', { method: 'POST', body: prefs }),
+  requestVenueBooking: (venueId, slot) =>
+    request(`/venues/${encodeURIComponent(venueId)}/bookings`, { method: 'POST', body: slot }),
+  decideVenueBooking: (bookingId, status) =>
+    request(`/venue-bookings/${encodeURIComponent(bookingId)}/decide`, { method: 'POST', body: { status } }),
+  resolveReport: (reportId, decision) =>
+    request(`/moderation/reports/${encodeURIComponent(reportId)}/resolve`, { method: 'POST', body: decision }),
+  submitAppeal: (text) => request('/appeals', { method: 'POST', body: { text } }),
+  resolveAppeal: (appealId, granted) =>
+    request(`/moderation/appeals/${encodeURIComponent(appealId)}/resolve`, { method: 'POST', body: { granted } }),
 }
 
 export const googleSignInUrl = '/api/auth/google'

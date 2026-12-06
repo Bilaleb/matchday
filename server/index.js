@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import * as store from './db.js'
 import * as push from './push.js'
 import * as auth from './auth.js'
+import * as features from './features.js'
 
 try {
   process.loadEnvFile?.()
@@ -442,6 +443,9 @@ const routes = [
     async (req, res, match, { playerId }) => {
       const state = await store.bootstrap(playerId)
       if (!state) throw new store.HttpError(404, 'Player not found')
+      // Clients poll bootstrap, so this is the most reliable place to drive the
+      // scheduled reminders/digest on hosts without a long-running process.
+      await features.maybeRunAutomation()
       sendJson(res, 200, { state })
     },
   ],
@@ -663,6 +667,14 @@ const routes = [
     },
   ],
   [
+    'PATCH',
+    /^\/api\/venues\/([\w-]+)$/,
+    async (req, res, match, { body, playerId }) => {
+      const venue = await store.updateVenue(playerId, match[1], body)
+      sendJson(res, 200, { venue })
+    },
+  ],
+  [
     'POST',
     /^\/api\/matches\/([\w-]+)\/check-in$/,
     async (req, res, match, { body, playerId }) => {
@@ -792,6 +804,151 @@ const routes = [
   ],
   [
     'GET',
+    /^\/api\/extras$/,
+    async (req, res, match, { playerId }) => {
+      const extras = await features.getExtras(playerId)
+      await features.maybeRunAutomation()
+      sendJson(res, 200, { extras })
+    },
+  ],
+  [
+    'GET',
+    /^\/api\/cron\/automation$/,
+    async (req, res, match, { url }) => {
+      const secret = process.env.CRON_SECRET
+      if (!secret) {
+        throw new store.HttpError(503, 'Set CRON_SECRET before using the automation cron endpoint')
+      }
+      const provided =
+        String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim() ||
+        url.searchParams.get('secret')
+      if (provided !== secret) throw new store.HttpError(401, 'Invalid cron secret')
+      await features.runAutomation()
+      sendJson(res, 200, { ok: true, ranAt: new Date().toISOString() })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/matches\/([\w-]+)\/sub-request$/,
+    async (req, res, match, { body, playerId }) => {
+      const result = await features.requestSub(playerId, match[1], body)
+      sendJson(res, 201, { ...result, extras: await features.getExtras(playerId) })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/subs\/([\w-]+)\/claim$/,
+    async (req, res, match, { playerId }) => {
+      const result = await features.claimSub(playerId, match[1])
+      sendJson(res, 200, { ...result, state: await store.bootstrap(playerId), extras: await features.getExtras(playerId) })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/subs\/([\w-]+)\/cancel$/,
+    async (req, res, match, { playerId }) => {
+      const result = await features.cancelSub(playerId, match[1])
+      sendJson(res, 200, { ...result, extras: await features.getExtras(playerId) })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/matches\/([\w-]+)\/balance$/,
+    async (req, res, match, { playerId }) => {
+      const balance = await features.balanceTeams(playerId, match[1])
+      sendJson(res, 200, { balance, extras: await features.getExtras(playerId) })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/matches\/([\w-]+)\/result$/,
+    async (req, res, match, { body, playerId }) => {
+      const result = await features.submitResult(playerId, match[1], body)
+      sendJson(res, 200, { ...result, extras: await features.getExtras(playerId) })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/matches\/([\w-]+)\/result\/confirm$/,
+    async (req, res, match, { playerId }) => {
+      const result = await features.confirmResult(playerId, match[1])
+      sendJson(res, 200, { ...result, state: await store.bootstrap(playerId), extras: await features.getExtras(playerId) })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/teams\/([\w-]+)\/availability$/,
+    async (req, res, match, { body, playerId }) => {
+      const result = await features.createAvailabilityPoll(playerId, match[1], body?.weekStart)
+      sendJson(res, 201, { ...result, extras: await features.getExtras(playerId) })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/availability\/([\w-]+)\/vote$/,
+    async (req, res, match, { body, playerId }) => {
+      const result = await features.voteAvailability(playerId, match[1], body?.answer)
+      sendJson(res, 200, { ...result, extras: await features.getExtras(playerId) })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/availability\/([\w-]+)\/match$/,
+    async (req, res, match, { body, playerId }) => {
+      const result = await features.createMatchFromPoll(playerId, match[1], body)
+      sendJson(res, 201, { ...result, state: await store.bootstrap(playerId), extras: await features.getExtras(playerId) })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/notification-prefs$/,
+    async (req, res, match, { body, playerId }) => {
+      await features.saveNotificationPrefs(playerId, body)
+      sendJson(res, 200, { extras: await features.getExtras(playerId) })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/venues\/([\w-]+)\/bookings$/,
+    async (req, res, match, { body, playerId }) => {
+      const result = await features.requestVenueBooking(playerId, match[1], body)
+      sendJson(res, 201, { ...result, extras: await features.getExtras(playerId) })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/venue-bookings\/([\w-]+)\/decide$/,
+    async (req, res, match, { body, playerId }) => {
+      const result = await features.decideVenueBooking(playerId, match[1], body?.status)
+      sendJson(res, 200, { ...result, extras: await features.getExtras(playerId) })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/moderation\/reports\/([\w-]+)\/resolve$/,
+    async (req, res, match, { body, playerId }) => {
+      const result = await features.resolveReport(playerId, match[1], body)
+      sendJson(res, 200, { ...result, extras: await features.getExtras(playerId) })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/appeals$/,
+    async (req, res, match, { body, playerId }) => {
+      const result = await features.submitAppeal(playerId, body?.text)
+      sendJson(res, 201, { ...result, extras: await features.getExtras(playerId) })
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/moderation\/appeals\/([\w-]+)\/resolve$/,
+    async (req, res, match, { body, playerId }) => {
+      const result = await features.resolveAppeal(playerId, match[1], Boolean(body?.granted))
+      sendJson(res, 200, { ...result, extras: await features.getExtras(playerId) })
+    },
+  ],
+  [
+    'GET',
     /^\/api\/events$/,
     async (req, res) => {
       res.writeHead(200, {
@@ -862,6 +1019,15 @@ async function tryStatic(req, res, pathname) {
 push.initPush()
 globalThis.matchdayNotifyPlayers = push.notifyPlayers
 
+// Scheduled work: reminders, post-match prompts and the daily digest. It is
+// idempotent, so a restart or a cold start never double-notifies anyone.
+if (!process.env.VERCEL) {
+  setInterval(() => {
+    features.maybeRunAutomation().catch((error) => console.error('[matchday] automation failed:', error))
+  }, 60_000).unref()
+  features.maybeRunAutomation().catch(() => {})
+}
+
 async function handleRequest(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`)
 
@@ -882,8 +1048,10 @@ async function handleRequest(req, res) {
         const isPublic =
           url.pathname === '/api/health' ||
           url.pathname === '/api/captcha/site-key' ||
+          url.pathname === '/api/cron/automation' ||
           PUBLIC_AUTH.test(url.pathname)
         const playerId = isPublic ? null : await currentPlayer(req)
+        if (BODY_METHODS.has(method) && playerId) await features.assertNotRestricted(playerId, url.pathname)
         if (BODY_METHODS.has(method)) rateLimit(playerId || `ip:${clientAddress(req)}`, url.pathname)
         const body = BODY_METHODS.has(method) ? await readBody(req) : {}
         const result = await handler(req, res, match, { body, playerId, url })

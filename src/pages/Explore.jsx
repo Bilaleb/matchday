@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
+import { ForYou, LeaderboardCard, OpenSubs, VenueMarket } from '../components/FeaturePanels'
 import { useLanguage } from '../lib/i18n'
 import { Wordmark } from '../components/Logo'
 import { Avatar } from '../components/ui'
@@ -307,6 +308,9 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
         </section>
       )}
 
+      <OpenSubs onOpenMatch={onOpenMatch} />
+      <ForYou onOpenMatch={onOpenMatch} />
+
       <div className="-mx-4 mb-4 space-y-2 overflow-x-auto px-4 no-scrollbar">
         <div className="flex gap-2">
           {FORMATS.map((option) => (
@@ -475,6 +479,9 @@ export function Explore({ city, onCityChange, onOpenMatch, onCreate, onOpenChats
           }
         />
       )}
+
+      <VenueMarket />
+      <LeaderboardCard />
 
       <Modal open={filtersOpen} onClose={() => setFiltersOpen(false)} title="More filters">
         <div className="space-y-3">

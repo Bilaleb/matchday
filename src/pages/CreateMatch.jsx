@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
 import { api } from '../lib/api'
-import { Badge, Pill } from '../components/ui'
+import { Badge, Modal, Pill } from '../components/ui'
 import { LocationMap } from '../components/LocationMap'
 import { formatCoords, mapsLink, reverseGeocode } from '../lib/geo'
 import { money, uid } from '../lib/utils'
@@ -75,6 +75,16 @@ export function CreateMatch({ city, onPublished }) {
   const [repeatWeekly, setRepeatWeekly] = useState(false)
   const [venues, setVenues] = useState([])
   const [venueId, setVenueId] = useState('')
+  const [venueFormOpen, setVenueFormOpen] = useState(false)
+  const [venueSaving, setVenueSaving] = useState(false)
+  const [venueForm, setVenueForm] = useState({
+    name: '',
+    neighborhood: '',
+    pricePerHour: '',
+    phone: '',
+    openHour: 8,
+    closeHour: 23,
+  })
 
   useEffect(() => {
     let cancelled = false
@@ -84,13 +94,59 @@ export function CreateMatch({ city, onPublished }) {
     return () => { cancelled = true }
   }, [city])
 
-  const applyVenue = (id) => {
-    const v = venues.find((x) => x.id === id)
+  const applyVenue = (id, list = venues) => {
+    const v = list.find((x) => x.id === id)
     setVenueId(id)
     if (!v) return
     setVenue(v.name)
     if (v.neighborhood) setNeighborhood(v.neighborhood)
     if (v.lat != null && v.lng != null) setLocation({ lat: v.lat, lng: v.lng })
+  }
+
+  const openVenueForm = () => {
+    setVenueForm({
+      name: venue.trim(),
+      neighborhood: neighborhood.trim(),
+      pricePerHour: '',
+      phone: '',
+      openHour: 8,
+      closeHour: 23,
+    })
+    setVenueFormOpen(true)
+  }
+
+  const saveVenue = async () => {
+    const name = venueForm.name.trim()
+    if (!name) {
+      app.showToast('Give the venue a name')
+      return
+    }
+    if (Number(venueForm.closeHour) <= Number(venueForm.openHour)) {
+      app.showToast('Closing hour must be after opening hour')
+      return
+    }
+    setVenueSaving(true)
+    try {
+      const data = await api.createVenue({
+        name,
+        neighborhood: venueForm.neighborhood.trim(),
+        city,
+        pricePerHour: venueForm.pricePerHour === '' ? null : Number(venueForm.pricePerHour),
+        phone: venueForm.phone.trim(),
+        openHour: Number(venueForm.openHour),
+        closeHour: Number(venueForm.closeHour),
+      })
+      const list = data?.venues || []
+      setVenues(list)
+      const created = list.find((entry) => entry.name === name)
+      if (created) applyVenue(created.id, list)
+      app.showToast('Venue saved with its price, phone and hours')
+      setVenueFormOpen(false)
+    } catch (error) {
+      app.showToast(error.message || 'Could not save the venue')
+    } finally {
+      setVenueSaving(false)
+    }
   }
 
   const chooseLocation = async (point) => {
@@ -267,6 +323,13 @@ export function CreateMatch({ city, onPublished }) {
                 ))}
               </select>
             )}
+            <button
+              type="button"
+              onClick={openVenueForm}
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-emerald-400/30 bg-emerald-500/[0.06] py-2 text-[10.5px] font-semibold text-emerald-300"
+            >
+              + Add this venue with price, phone & opening hours
+            </button>
             <div className="relative">
               <MapPin size={14} className="absolute left-3 top-3 text-emerald-400/70" />
               <input
@@ -568,6 +631,89 @@ export function CreateMatch({ city, onPublished }) {
           You will be added as host and first player. Edit or cancel any time from the lobby.
         </p>
       </div>
+
+      <Modal open={venueFormOpen} onClose={() => setVenueFormOpen(false)} title="Add a venue">
+        <div className="space-y-3">
+          <label className="block">
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">Venue name</span>
+            <input
+              value={venueForm.name}
+              onChange={(event) => setVenueForm({ ...venueForm, name: event.target.value })}
+              placeholder="e.g. Maârif Sports Complex, Pitch 2"
+              className={inputClass}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">Neighborhood</span>
+            <input
+              value={venueForm.neighborhood}
+              onChange={(event) => setVenueForm({ ...venueForm, neighborhood: event.target.value })}
+              placeholder="e.g. Maârif"
+              className={inputClass}
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block">
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">Price / hour (MAD)</span>
+              <input
+                type="number"
+                min="0"
+                value={venueForm.pricePerHour}
+                onChange={(event) => setVenueForm({ ...venueForm, pricePerHour: event.target.value })}
+                placeholder="e.g. 300"
+                className={inputClass}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">Phone</span>
+              <input
+                type="tel"
+                value={venueForm.phone}
+                onChange={(event) => setVenueForm({ ...venueForm, phone: event.target.value })}
+                placeholder="+212 6…"
+                className={inputClass}
+              />
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block">
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">Opens</span>
+              <select
+                value={venueForm.openHour}
+                onChange={(event) => setVenueForm({ ...venueForm, openHour: Number(event.target.value) })}
+                className={inputClass}
+              >
+                {Array.from({ length: 24 }, (_, hour) => (
+                  <option key={hour} value={hour}>{String(hour).padStart(2, '0')}:00</option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-white/35">Closes</span>
+              <select
+                value={venueForm.closeHour}
+                onChange={(event) => setVenueForm({ ...venueForm, closeHour: Number(event.target.value) })}
+                className={inputClass}
+              >
+                {Array.from({ length: 24 }, (_, hour) => (
+                  <option key={hour} value={hour}>{String(hour).padStart(2, '0')}:00</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <button
+            type="button"
+            onClick={saveVenue}
+            disabled={venueSaving || !venueForm.name.trim()}
+            className="w-full rounded-xl bg-emerald-500 py-2.5 text-[12px] font-bold text-[#04130d] disabled:opacity-40"
+          >
+            {venueSaving ? 'Saving…' : 'Save venue'}
+          </button>
+          <p className="text-[9px] leading-relaxed text-white/35">
+            These details appear on the venue card in Explore, including the hourly price and booking hours.
+          </p>
+        </div>
+      </Modal>
 
       <LocationMap
         open={mapOpen}

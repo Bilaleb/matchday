@@ -19,6 +19,19 @@ function emptyState() {
     paidMatchIds: [],
     guestSpotUsed: false,
     installDismissed: false,
+    recommendations: [],
+    subRequests: [],
+    balances: {},
+    results: {},
+    availability: [],
+    leaderboard: [],
+    venues: [],
+    venueBookings: [],
+    referral: null,
+    notificationPrefs: { reminders: true, invites: true, results: true, chat: true, digest: false, quietStart: null, quietEnd: null },
+    moderation: null,
+    isAdmin: false,
+    restrictedUntil: null,
   }
 }
 
@@ -329,8 +342,12 @@ export function AppProvider({ children }) {
     if (authRef.current !== 'signedIn') return
     if (queueRef.current.length || !navigator.onLine) return
     try {
-      const data = await api.bootstrap()
+      const [data, extraData] = await Promise.all([
+        api.bootstrap(),
+        api.extras().catch(() => null),
+      ])
       if (data?.state) dispatch({ type: 'HYDRATE', payload: data.state })
+      if (extraData?.extras) dispatch({ type: 'HYDRATE', payload: extraData.extras })
       setSyncStatus('online')
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -538,6 +555,15 @@ export function AppProvider({ children }) {
     return data
   }, [])
 
+  // Feature mutations return fresh extras (and sometimes fresh state), so a
+  // single helper keeps every new action in sync without a full reload.
+  const applyFeature = useCallback(async (request) => {
+    const data = await request()
+    if (data?.state) dispatch({ type: 'HYDRATE', payload: data.state })
+    if (data?.extras) dispatch({ type: 'HYDRATE', payload: data.extras })
+    return data
+  }, [])
+
   const value = useMemo(() => {
     const playerById = (id) => state.players.find((p) => p.id === id)
     const me = state.me || null
@@ -725,6 +751,33 @@ export function AppProvider({ children }) {
           matchId: historyId,
           playerId,
         }),
+      refresh,
+      syncNow: flush,
+      requestSub: (matchId, position, note) =>
+        applyFeature(() => api.requestSub(matchId, position, note)),
+      claimSub: (subId) => applyFeature(() => api.claimSub(subId)),
+      cancelSub: (subId) => applyFeature(() => api.cancelSub(subId)),
+      balanceTeams: (matchId) => applyFeature(() => api.balanceTeams(matchId)),
+      submitResult: (matchId, payload) =>
+        applyFeature(() => api.submitResult(matchId, payload)),
+      confirmResult: (matchId) => applyFeature(() => api.confirmResult(matchId)),
+      createAvailability: (teamId, weekStart) =>
+        applyFeature(() => api.createAvailability(teamId, weekStart)),
+      voteAvailability: (pollId, answer) =>
+        applyFeature(() => api.voteAvailability(pollId, answer)),
+      createMatchFromPoll: (pollId, details) =>
+        applyFeature(() => api.createMatchFromPoll(pollId, details)),
+      saveNotificationPrefs: (prefs) =>
+        applyFeature(() => api.saveNotificationPrefs(prefs)),
+      requestVenueBooking: (venueId, slot) =>
+        applyFeature(() => api.requestVenueBooking(venueId, slot)),
+      decideVenueBooking: (bookingId, status) =>
+        applyFeature(() => api.decideVenueBooking(bookingId, status)),
+      resolveReport: (reportId, decision) =>
+        applyFeature(() => api.resolveReport(reportId, decision)),
+      submitAppeal: (text) => applyFeature(() => api.submitAppeal(text)),
+      resolveAppeal: (appealId, granted) =>
+        applyFeature(() => api.resolveAppeal(appealId, granted)),
       dismissInstall: () => dispatch({ type: 'DISMISS_INSTALL' }),
     }
   }, [
@@ -745,6 +798,9 @@ export function AppProvider({ children }) {
     changePassword,
     startEmailChange,
     confirmEmailChange,
+    applyFeature,
+    refresh,
+    flush,
   ])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

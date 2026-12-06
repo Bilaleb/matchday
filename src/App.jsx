@@ -13,6 +13,7 @@ import { Account } from './pages/Account'
 import { Onboarding } from './pages/Onboarding'
 import { InstallPrompt } from './components/InstallPrompt'
 import { Toast } from './components/ui'
+import { PendingSyncChip } from './components/FeaturePanels'
 
 const TABS = [
   { id: 'explore', label: 'Explore', icon: Compass },
@@ -92,6 +93,8 @@ function Shell() {
             You are offline — showing cached data. Changes will sync when you reconnect.
           </div>
         )}
+
+        <PendingSyncChip />
 
         {overlay ? (
           overlay.type === 'lobby' ? (

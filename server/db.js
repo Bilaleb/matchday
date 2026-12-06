@@ -512,7 +512,7 @@ export async function removePushSubscription(playerId, endpoint) {
 export async function getPushSubscriptions(playerIds) {
   if (!playerIds?.length) return []
   const placeholders = playerIds.map(() => '?').join(',')
-  return all(`SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE player_id IN (${placeholders})`, ...playerIds)
+  return all(`SELECT player_id, endpoint, p256dh, auth FROM push_subscriptions WHERE player_id IN (${placeholders})`, ...playerIds)
 }
 
 export async function reportPlayer(reporterId, targetId, reason = '') {
@@ -532,14 +532,12 @@ export async function reportPlayer(reporterId, targetId, reason = '') {
 }
 
 export async function pruneExpiredMatches() {
-  // Matches are removed automatically one hour after their scheduled kickoff.
-  const cutoff = new Date(Date.now() - 60 * 60_000).toISOString()
+  // Matches stay around for six hours after kickoff so results can be
+  // submitted, confirmed and rated, then they are removed.
+  const cutoff = new Date(Date.now() - 6 * 60 * 60_000).toISOString()
   const expired = await all('SELECT id FROM matches WHERE kickoff < ?', cutoff)
   for (const match of expired) {
-    await run('DELETE FROM squad WHERE match_id = ?', match.id)
-    await run('DELETE FROM poll_votes WHERE match_id = ?', match.id)
-    await run('DELETE FROM lobby_messages WHERE match_id = ?', match.id)
-    await run('DELETE FROM unread WHERE kind = ? AND ref_id = ?', 'lobby', match.id)
+    await deleteMatchRows(match.id)
     await run('DELETE FROM matches WHERE id = ?', match.id)
   }
 }
@@ -794,6 +792,7 @@ async function addLobbyMessage(matchId, authorId, text, { system = false, quick 
         title: 'Matchday lobby',
         body: text,
         url: `/match/${matchId}`,
+        category: 'chat',
       })
     } catch {
       // Push is best-effort.
@@ -965,7 +964,12 @@ async function deleteMatchRows(matchId) {
   await run('DELETE FROM unread WHERE kind = ? AND ref_id = ?', 'lobby', matchId)
   await run('DELETE FROM waitlist WHERE match_id = ?', matchId)
   await run('DELETE FROM feedback WHERE match_id = ?', matchId)
-  await run('DELETE FROM matches WHERE id = ?', matchId)
+  await run('DELETE FROM attendance WHERE match_id = ?', matchId)
+  await run('DELETE FROM match_sub_requests WHERE match_id = ?', matchId)
+  await run('DELETE FROM match_balance WHERE match_id = ?', matchId)
+  await run('DELETE FROM match_results WHERE match_id = ?', matchId)
+  await run('DELETE FROM match_stats WHERE match_id = ?', matchId)
+  await run('DELETE FROM match_events WHERE match_id = ?', matchId)
 }
 
 export async function deleteMatch(playerId, matchId) {
@@ -1402,12 +1406,54 @@ export async function inviteTeamToMatch(ownerId, teamId, matchId) {
 }
 
 // ---- Venues ----
+const venueNumber = (value, min, max) => {
+  if (value === null || value === undefined || value === '') return null
+  const number = Number(value)
+  if (!Number.isFinite(number)) return null
+  return Math.min(max, Math.max(min, Math.round(number)))
+}
+
+function venuePayload(input = {}) {
+  const price = venueNumber(input.pricePerHour, 0, 100000)
+  const openHour = venueNumber(input.openHour, 0, 23)
+  const closeHour = venueNumber(input.closeHour, 0, 23)
+  if (openHour != null && closeHour != null && closeHour <= openHour) {
+    throw new HttpError(400, 'Closing hour must be after opening hour')
+  }
+  const phone = String(input.phone || '').trim().slice(0, 30) || null
+  return { price, openHour, closeHour, phone }
+}
+
+function mapVenue(r) {
+  return {
+    id: r.id,
+    name: r.name,
+    neighborhood: r.neighborhood,
+    city: r.city,
+    lat: r.lat,
+    lng: r.lng,
+    amenities: parseJson(r.amenities, []),
+    photoUrl: r.photo_url,
+    availability: r.availability,
+    ownerId: r.owner_id || r.created_by || null,
+    pricePerHour: r.price_per_hour ?? null,
+    phone: r.phone || null,
+    openHour: r.open_hour ?? 8,
+    closeHour: r.close_hour ?? 23,
+  }
+}
+
 export async function createVenue(playerId, input = {}) {
   const name = String(input.name || '').trim()
   if (!name) throw new HttpError(400, 'Venue name is required')
+  if (name.length > 120) throw new HttpError(400, 'Venue name must be 120 characters or fewer')
+  const { price, openHour, closeHour, phone } = venuePayload(input)
   const id = uid('venue')
   await run(
-    'INSERT INTO venues (id, name, neighborhood, city, lat, lng, amenities, photo_url, availability, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    `INSERT INTO venues
+      (id, name, neighborhood, city, lat, lng, amenities, photo_url, availability,
+       created_by, created_at, owner_id, price_per_hour, phone, open_hour, close_hour)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     name,
     String(input.neighborhood || '').trim() || null,
@@ -1419,41 +1465,89 @@ export async function createVenue(playerId, input = {}) {
     input.availability || null,
     playerId,
     nowIso(),
+    playerId,
+    price,
+    phone,
+    openHour ?? 8,
+    closeHour ?? 23,
   )
   return listVenues(input.city)
+}
+
+// Only the venue owner can change the details, including the fields the venue
+// form collects (price per hour, phone and opening hours).
+export async function updateVenue(playerId, venueId, input = {}) {
+  const venue = await get('SELECT * FROM venues WHERE id = ?', venueId)
+  if (!venue) throw new HttpError(404, 'Venue not found')
+  const ownerId = venue.owner_id || venue.created_by
+  if (ownerId && ownerId !== playerId) throw new HttpError(403, 'Only the venue owner can edit this venue')
+
+  const updates = []
+  const values = []
+  if (input.name !== undefined) {
+    const name = String(input.name || '').trim()
+    if (!name || name.length > 120) throw new HttpError(400, 'Venue name must be 1-120 characters')
+    updates.push('name = ?')
+    values.push(name)
+  }
+  if (input.neighborhood !== undefined) {
+    updates.push('neighborhood = ?')
+    values.push(String(input.neighborhood || '').trim().slice(0, 120) || null)
+  }
+  if (input.city !== undefined) {
+    updates.push('city = ?')
+    values.push(String(input.city || 'Casablanca').slice(0, 80))
+  }
+  if (input.photoUrl !== undefined) {
+    updates.push('photo_url = ?')
+    values.push(input.photoUrl || null)
+  }
+  if (input.availability !== undefined) {
+    updates.push('availability = ?')
+    values.push(input.availability || null)
+  }
+  if (input.amenities !== undefined) {
+    updates.push('amenities = ?')
+    values.push(JSON.stringify(Array.isArray(input.amenities) ? input.amenities : []))
+  }
+  if (
+    input.pricePerHour !== undefined ||
+    input.phone !== undefined ||
+    input.openHour !== undefined ||
+    input.closeHour !== undefined
+  ) {
+    const current = {
+      pricePerHour: venue.price_per_hour,
+      openHour: venue.open_hour ?? 8,
+      closeHour: venue.close_hour ?? 23,
+      phone: venue.phone,
+    }
+    const { price, openHour, closeHour, phone } = venuePayload({
+      pricePerHour: input.pricePerHour !== undefined ? input.pricePerHour : current.pricePerHour,
+      openHour: input.openHour !== undefined ? input.openHour : current.openHour,
+      closeHour: input.closeHour !== undefined ? input.closeHour : current.closeHour,
+      phone: input.phone !== undefined ? input.phone : current.phone,
+    })
+    updates.push('price_per_hour = ?', 'phone = ?', 'open_hour = ?', 'close_hour = ?')
+    values.push(price, phone, openHour ?? 8, closeHour ?? 23)
+  }
+
+  if (!updates.length) return getVenue(venueId)
+  await run(`UPDATE venues SET ${updates.join(', ')} WHERE id = ?`, ...values, venueId)
+  return getVenue(venueId)
 }
 
 export async function listVenues(city) {
   const rows = city
     ? await all('SELECT * FROM venues WHERE city = ? ORDER BY name ASC', city)
     : await all('SELECT * FROM venues ORDER BY name ASC')
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    neighborhood: r.neighborhood,
-    city: r.city,
-    lat: r.lat,
-    lng: r.lng,
-    amenities: parseJson(r.amenities, []),
-    photoUrl: r.photo_url,
-    availability: r.availability,
-  }))
+  return rows.map(mapVenue)
 }
 
 export async function getVenue(venueId) {
-  const r = await get('SELECT * FROM venues WHERE id = ?', venueId)
-  if (!r) throw new HttpError(404, 'Venue not found')
-  return {
-    id: r.id,
-    name: r.name,
-    neighborhood: r.neighborhood,
-    city: r.city,
-    lat: r.lat,
-    lng: r.lng,
-    amenities: parseJson(r.amenities, []),
-    photoUrl: r.photo_url,
-    availability: r.availability,
-  }
+  const venue = await get('SELECT * FROM venues WHERE id = ?', venueId)
+  if (!venue) throw new HttpError(404, 'Venue not found')
+  return mapVenue(venue)
 }
 
 // ---- Attendance verification & disputes ----

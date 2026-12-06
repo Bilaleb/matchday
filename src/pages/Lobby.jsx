@@ -22,6 +22,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
+import { MatchOps, TeamsBalance } from '../components/FeaturePanels'
 import { api } from '../lib/api'
 import { Avatar, Badge, Modal, Pill, ProgressBar } from '../components/ui'
 import { inviteUrl, shareInvite } from '../lib/share'
@@ -503,65 +504,7 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
         <div className="anim-fade-in space-y-3">
           <JerseyPoll match={match} />
 
-          <div className="glass rounded-2xl p-3.5">
-            <div className="flex items-center justify-between">
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
-                <Users size={13} className="text-emerald-400" /> Auto-balance teams
-              </p>
-              <button
-                onClick={() => {
-                  // Balance by position first, then by reliability, so each side
-                  // keeps a goalkeeper and a fair mix of outfield roles.
-                  const byRole = entries.reduce((acc, entry) => {
-                    const role = entry.role || 'MID'
-                    if (!acc[role]) acc[role] = []
-                    acc[role].push(entry)
-                    return acc
-                  }, {})
-                  const teamA = []
-                  const teamB = []
-                  let scoreA = 0
-                  let scoreB = 0
-                  for (const role of ['GK', 'DEF', 'MID', 'FWD']) {
-                    const group = (byRole[role] || []).sort(
-                      (a, b) => (b.player?.reliability || 50) - (a.player?.reliability || 50),
-                    )
-                    group.forEach((entry, index) => {
-                      const weight = entry.player?.reliability || 50
-                      // Alternate within a role, but steer toward the weaker side.
-                      if (index % 2 === 0 && scoreA <= scoreB + weight) {
-                        teamA.push(entry)
-                        scoreA += weight
-                      } else if (index % 2 !== 0 && scoreB < scoreA + weight) {
-                        teamB.push(entry)
-                        scoreB += weight
-                      } else if (scoreA <= scoreB) {
-                        teamA.push(entry)
-                        scoreA += weight
-                      } else {
-                        teamB.push(entry)
-                        scoreB += weight
-                      }
-                    })
-                  }
-                  const namesA = teamA.map((e) => e.player?.name?.split(' ')[0] || 'Player').join(', ')
-                  const namesB = teamB.map((e) => e.player?.name?.split(' ')[0] || 'Player').join(', ')
-                  app.sendLobbyMessage(
-                    match.id,
-                    `Auto-balanced teams — Dark: ${namesA || '—'} | White: ${namesB || '—'}`,
-                    true,
-                  )
-                  app.showToast('Teams balanced and posted to chat')
-                }}
-                className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] font-bold text-emerald-300"
-              >
-                Balance
-              </button>
-            </div>
-            <p className="mt-1.5 text-[9.5px] leading-relaxed text-white/40">
-              Splits the squad into two sides by position and reliability, then posts the result to chat.
-            </p>
-          </div>
+          <TeamsBalance match={match} />
 
           {match.hostId === app.me.id && (
             <div className="glass rounded-2xl p-3.5">
@@ -585,6 +528,8 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
               </div>
             </div>
           )}
+
+          <MatchOps match={match} />
 
           {joined && (
             <div className="glass rounded-2xl p-3.5">
@@ -761,6 +706,25 @@ export function Lobby({ matchId, initialTab = 'chat', onBack, onOpenDm }) {
         {venue ? (
           <div className="space-y-3">
             <p className="text-[11px] text-white/60">{venue.neighborhood}, {venue.city}</p>
+            <div className="space-y-1 rounded-xl border border-white/[0.07] bg-black/20 p-2.5 text-[10.5px] text-white/60">
+              {venue.pricePerHour != null && (
+                <p>
+                  Price: <span className="font-semibold text-emerald-300">{venue.pricePerHour} MAD/hour</span>
+                </p>
+              )}
+              {venue.phone && (
+                <p>
+                  Phone:{' '}
+                  <a href={`tel:${venue.phone}`} className="font-semibold text-emerald-300">
+                    {venue.phone}
+                  </a>
+                </p>
+              )}
+              <p>
+                Open {String(venue.openHour ?? 8).padStart(2, '0')}:00 –{' '}
+                {String(venue.closeHour ?? 23).padStart(2, '0')}:00
+              </p>
+            </div>
             {venue.amenities?.length > 0 && (
               <div>
                 <p className="mb-1 text-[9.5px] font-bold uppercase tracking-wider text-white/40">Amenities</p>

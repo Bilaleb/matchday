@@ -23,9 +23,27 @@ export function publicKey() {
   return process.env.VAPID_PUBLIC_KEY || null
 }
 
+// Per-player preferences and quiet hours, evaluated in UTC.
+async function wantsPush(playerId, category) {
+  const row = await store.get('SELECT * FROM notification_prefs WHERE player_id = ?', playerId)
+  if (!row) return true
+  if (category && row[category] !== undefined && !row[category]) return false
+  const start = row.quiet_start
+  const end = row.quiet_end
+  if (start === null || start === undefined || end === null || end === undefined) return true
+  const hour = new Date().getUTCHours()
+  const inQuiet = start < end ? hour >= start && hour < end : hour >= start || hour < end
+  return !inQuiet
+}
+
 export async function notifyPlayers(playerIds, payload) {
   if (!enabled || !playerIds?.length) return
-  const subscriptions = await store.getPushSubscriptions(playerIds)
+  const allowed = []
+  for (const playerId of Array.from(new Set(playerIds))) {
+    if (await wantsPush(playerId, payload?.category)) allowed.push(playerId)
+  }
+  if (!allowed.length) return
+  const subscriptions = await store.getPushSubscriptions(allowed)
   await Promise.all(
     subscriptions.map(async (subscription) => {
       try {

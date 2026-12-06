@@ -169,7 +169,7 @@ export function AuthScreen() {
       }
       return perform(async () => {
         if (mode === 'signup') {
-          const result = await app.startSignup({ username, password, name, position, email, captchaToken })
+          const result = await app.startSignup({ username, password, name, position, email, captchaToken, ref: new URLSearchParams(window.location.search).get('ref') })
           setPending(result)
           setCode('')
           setView('verify')
@@ -180,7 +180,7 @@ export function AuthScreen() {
             )
           }
         } else {
-          await app.signIn({ username, password, captchaToken })
+          await app.signIn({ username, password, captchaToken, ref: new URLSearchParams(window.location.search).get('ref') })
         }
         // Reset the widget so the single-use token is not reused.
         setCaptchaToken('')
@@ -236,7 +236,7 @@ export function AuthScreen() {
       return
     }
     return perform(async () => {
-      const result = await app.startSignup({ username, password, name, position, email, captchaToken })
+      const result = await app.startSignup({ username, password, name, position, email, captchaToken, ref: new URLSearchParams(window.location.search).get('ref') })
       setPending(result)
       setCode('')
       setNotice(`We sent a new code to ${result.email}.`)

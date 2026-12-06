@@ -18,6 +18,13 @@ import { useLanguage } from '../lib/i18n'
 import { Avatar, Badge, Modal, Pill, SectionTitle } from '../components/ui'
 import { Emblem } from '../components/Logo'
 import { VerifiedBadge } from '../components/VerifiedBadge'
+import {
+  AdminConsole,
+  AppealCard,
+  NotificationPrefsCard,
+  ReferralCard,
+  TeamAvailability,
+} from '../components/FeaturePanels'
 import { dateLabel } from '../lib/utils'
 
 const RESULT_TONE = {
@@ -277,6 +284,9 @@ export function Profile({ onOpenAccount }) {
         </div>
       </div>
 
+      <ReferralCard />
+      <AppealCard />
+
       <div className="mt-5">
         <SectionTitle
           action={
@@ -371,11 +381,15 @@ export function Profile({ onOpenAccount }) {
                   Invite
                 </button>
               </div>
+              <TeamAvailability team={team} />
             </div>
           ))}
           {teams.length === 0 && <p className="text-[11px] text-white/40">No teams yet.</p>}
         </div>
       </div>
+
+      <AdminConsole />
+      <NotificationPrefsCard />
 
       <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit player details">
         <div className="space-y-4">

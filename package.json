@@ -13,7 +13,7 @@
     "check:dm": "node scripts/check-dm.mjs",
     "check:users": "node scripts/check-users.mjs",
     "check:matches": "node scripts/check-matches.mjs",
-    "check:api": "node scripts/check-auth.mjs && node scripts/check-dm.mjs && node scripts/check-matches.mjs && node scripts/check-users.mjs && node scripts/check-new-features.mjs",
+    "check:api": "node scripts/check-auth.mjs && node scripts/check-dm.mjs && node scripts/check-matches.mjs && node scripts/check-users.mjs && node scripts/check-new-features.mjs && node scripts/check-followups.mjs",
     "test": "npm run build && npm run check:api"
   },
   "dependencies": {

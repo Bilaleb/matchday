@@ -4,6 +4,9 @@
   "functions": {
     "api/**/*.js": { "maxDuration": 10 }
   },
+  "crons": [
+    { "path": "/api/cron/automation", "schedule": "0 8 * * *" }
+  ],
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api/[...route]" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }

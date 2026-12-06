@@ -237,7 +237,7 @@ async function uniquePlayerId(base) {
  * First signup step: hold the details, email a 6-digit code and wait for the
  * code before creating the player.
  */
-export async function startSignup({ username, password, name, position, email, captchaToken, hcaptchaToken, hCaptchaToken, token, captcha } = {}) {
+export async function startSignup({ username, password, name, position, email, ref, captchaToken, hcaptchaToken, hCaptchaToken, token, captcha } = {}) {
   await verifyCaptcha(captchaToken || hcaptchaToken || hCaptchaToken || token || captcha)
   const handle = cleanUsername(username)
   const secret = cleanPassword(password)
@@ -260,8 +260,8 @@ export async function startSignup({ username, password, name, position, email, c
   const expiresAt = new Date(Date.now() + CODE_TTL_MS).toISOString()
   await run(
     `INSERT INTO signup_codes
-      (id, username, email, name, position, password_hash, code_hash, attempts, created_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+      (id, username, email, name, position, password_hash, code_hash, attempts, created_at, expires_at, ref)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
     id,
     handle,
     mail,
@@ -271,6 +271,7 @@ export async function startSignup({ username, password, name, position, email, c
     hashPassword(code),
     nowIso(),
     expiresAt,
+    String(ref || '').trim().toLowerCase().slice(0, 40) || null,
   )
 
   const { delivered } = await sendAuthCode(mail, code, 'verification')
@@ -316,6 +317,10 @@ export async function verifySignup({ signupId, code } = {}) {
   })
   if (POSITIONS.includes(row.position)) {
     await run('UPDATE players SET position = ? WHERE id = ?', row.position, id)
+  }
+  if (row.ref) {
+    const { applyReferral } = await import('./features.js')
+    await applyReferral(row.ref, id)
   }
   await run('DELETE FROM signup_codes WHERE id = ?', row.id)
   return createSession(id)
