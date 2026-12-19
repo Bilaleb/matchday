@@ -100,7 +100,8 @@ const SCHEMA = [
     quick INTEGER DEFAULT 0,
     text TEXT NOT NULL,
     t TEXT,
-    created_at TEXT
+    created_at TEXT,
+    message_type TEXT DEFAULT 'text' CHECK (message_type IN ('text','system'))
   )`,
   `CREATE TABLE IF NOT EXISTS channels (
     id TEXT PRIMARY KEY,
@@ -268,6 +269,24 @@ const SCHEMA = [
     name TEXT NOT NULL,
     owner_id TEXT NOT NULL,
     created_at TEXT NOT NULL
+  )`,
+
+  // Groups with invite codes
+  `CREATE TABLE IF NOT EXISTS groups (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    invite_code TEXT UNIQUE,
+    created_by TEXT,
+    created_at TEXT NOT NULL
+  )`,
+
+  // Match players with team assignment and status
+  `CREATE TABLE IF NOT EXISTS match_players (
+    match_id TEXT NOT NULL,
+    player_id TEXT NOT NULL,
+    team TEXT CHECK (team IN ('A','B')),
+    status TEXT DEFAULT 'waitlisted' CHECK (status IN ('joined','left','waitlisted')),
+    PRIMARY KEY (match_id, player_id)
   )`,
   `CREATE TABLE IF NOT EXISTS team_members (
     team_id TEXT NOT NULL,

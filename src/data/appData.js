@@ -2,6 +2,22 @@ export const cities = ['Casablanca', 'Rabat', 'Marrakech', 'Tangier']
 
 // App-level locker-room channels every deployment starts with. These are real
 // rooms users chat in, not demo content, so they are created on first boot.
+// Demo groups with invite codes
+export const defaultGroups = [
+  {
+    id: 'group-casa-kings',
+    name: 'Casablanca Kings',
+    invite_code: 'CASA-8F2K',
+    created_by: 'player-1',
+  },
+  {
+    id: 'group-maarif-ballers',
+    name: 'Maarif Ballers',
+    invite_code: 'MB-3G7K',
+    created_by: 'player-2',
+  },
+]
+
 export const defaultChannels = [
   {
     id: 'c-find-a-sub',
