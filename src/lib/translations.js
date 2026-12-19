@@ -539,4 +539,10 @@ export const dictionary = {
   'That photo is too large': ['Cette photo est trop lourde', 'هذه الصورة كبيرة جدًا'],
   'Could not read that image': ['Impossible de lire cette image', 'تعذّرت قراءة هذه الصورة'],
   'pitches nearby · tap a pin to select': ['terrains à proximité · touchez un repère', 'ملاعب قريبة · اضغط على علامة'],
+  'Create Match': ['Créer un match', 'إنشاء_match'],
+  'Open Spots': ['Places ouvertes', 'أماكن متاحة'],
+  'Private / Locked': ['Privé / Verrouillé', 'مغلق / خاص'],
+  'Enter Score': ['Entrer le score', 'إدخال النتيجة'],
+  'Matches Played': ['Matchs joués', 'مباريات لعبت'],
+  'Win Rate': ['Taux de victoire', 'معدل الفوز'],
 }

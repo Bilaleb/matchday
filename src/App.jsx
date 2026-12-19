@@ -24,7 +24,7 @@ const TABS = [
 
 function Shell() {
   const app = useApp()
-  const { t } = useLanguage()
+  const { t, setLanguage } = useLanguage()
   const [tab, setTab] = useState('explore')
   const [overlay, setOverlay] = useState(null)
   const [city, setCity] = useState(() => localStorage.getItem('matchday.city') || 'Casablanca')
@@ -154,6 +154,14 @@ function Shell() {
         {!overlay && (
           <>
             <InstallPrompt />
+          <div className="flex items-center gap-2 text-[10px] text-white/60">
+            <button onClick={() => setLanguage('en')} className={active ? 'rounded border-emerald-500 px-2 py-1 transition bg-emerald-500/15' : 'rounded border-white/30 px-2 py-1 transition'} aria-label="English" style={{ borderRadius: '4px', padding: '4px 8px' }}>
+              EN
+            </button>
+            <button onClick={() => setLanguage('fr')} className={active ? 'rounded border-emerald-500 px-2 py-1 transition bg-emerald-500/15' : 'rounded border-white/30 px-2 py-1 transition'} aria-label="Français" style={{ borderRadius: '4px', padding: '4px 8px' }}>
+              FR
+            </button>
+          </div>
             <nav className="absolute inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-6">
               <div className="pointer-events-none absolute inset-x-0 bottom-0 top-0 bg-gradient-to-t from-[#0B0F19] via-[#0B0F19]/85 to-transparent" />
               <div className="glass-strong relative flex items-center justify-between rounded-2xl px-1.5 py-1.5">
